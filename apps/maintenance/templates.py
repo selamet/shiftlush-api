@@ -6,7 +6,7 @@ from calendar import monthrange
 from datetime import date
 from uuid import UUID
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
 from apps.elevators.models import Elevator
@@ -47,26 +47,36 @@ def seed_default_template(company_id: UUID) -> ChecklistTemplate:
     company and goes through the unscoped manager, so it runs inside
     `system_context()` at registration as well as in a tenant request.
     """
-    with transaction.atomic():
-        existing = ChecklistTemplate.unscoped.filter(
-            company_id=company_id, is_deleted=False
-        ).first()
-        if existing is not None:
-            return existing
-        template = ChecklistTemplate.unscoped.create(
-            company_id=company_id, name=DEFAULT_TEMPLATE_NAME
-        )
-        for name, months, labels in DEFAULT_PERIODS:
-            period = ChecklistPeriod.unscoped.create(
-                company_id=company_id, template=template, name=name, months=months
+    existing = _live_template(company_id)
+    if existing is not None:
+        return existing
+    try:
+        # A savepoint: two first reads at once may both get here, and the
+        # database's one-live-template rule lets only one of them in.
+        with transaction.atomic():
+            template = ChecklistTemplate.unscoped.create(
+                company_id=company_id, name=DEFAULT_TEMPLATE_NAME
             )
-            ChecklistTemplateItem.unscoped.bulk_create(
-                ChecklistTemplateItem(
-                    company_id=company_id, period=period, label=label, order=position
+            for name, months, labels in DEFAULT_PERIODS:
+                period = ChecklistPeriod.unscoped.create(
+                    company_id=company_id, template=template, name=name, months=months
                 )
-                for position, label in enumerate(labels, start=1)
-            )
-        return template
+                ChecklistTemplateItem.unscoped.bulk_create(
+                    ChecklistTemplateItem(
+                        company_id=company_id, period=period, label=label, order=position
+                    )
+                    for position, label in enumerate(labels, start=1)
+                )
+            return template
+    except IntegrityError:
+        winner = _live_template(company_id)
+        if winner is None:
+            raise
+        return winner
+
+
+def _live_template(company_id: UUID) -> ChecklistTemplate | None:
+    return ChecklistTemplate.unscoped.filter(company_id=company_id, is_deleted=False).first()
 
 
 def live_periods(template: ChecklistTemplate) -> QuerySet[ChecklistPeriod]:
@@ -87,9 +97,10 @@ def suggest_period(
 ) -> tuple[ChecklistPeriod, bool]:
     """The period this lift's next visit most likely is, and whether it has a history.
 
-    The longest live period P that no recent completed visit covers: a visit
-    covers P when its own period is at least as long and it happened within the
-    last P.months months (a recent yearly visit did the half-yearly work too).
+    The longest live period P that is due. A visit covers P when its own period
+    is at least as long and it happened within the last P.months months (a
+    recent yearly visit did the half-yearly work too). If the lift never had
+    such a visit, P is due once its first periodic visit is P.months old.
     A lift with no completed periodic visit at all gets the shortest period and
     `False`: nothing says it is due for more.
     """
@@ -105,8 +116,12 @@ def suggest_period(
     )
     if not done:
         return periods[0], False
+    first = min(day for day, _months in done)
     for period in reversed(periods):
         since = _months_before(today, period.months)
-        if not any(months >= period.months and day > since for day, months in done):
+        latest = max((day for day, months in done if months >= period.months), default=None)
+        # Never done at this length: due once the lift's periodic history is
+        # itself that old, not on its first monthly visit.
+        if (latest if latest is not None else first) <= since:
             return period, True
     return periods[0], True

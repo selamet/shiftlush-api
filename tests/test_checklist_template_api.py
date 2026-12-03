@@ -168,7 +168,6 @@ def test_no_periodic_history_suggests_monthly(form):
 def test_six_months_since_last_six_monthly_suggests_six_monthly(form):
     today = date(2026, 12, 3)
     periods = form[5]
-    _visit(form, periods[12], _months_ago(today, 8))
     _visit(form, periods[6], _months_ago(today, 6, extra_days=1))
     _visit(form, periods[1], today - timedelta(days=10))
     assert _suggest(form, today) == (6, True)
@@ -177,6 +176,28 @@ def test_six_months_since_last_six_monthly_suggests_six_monthly(form):
 def test_recent_twelve_monthly_covers_six_monthly(form):
     today = date(2026, 12, 3)
     _visit(form, form[5][12], _months_ago(today, 2))
+    assert _suggest(form, today) == (1, True)
+
+
+def test_first_periodic_visit_seven_months_ago_with_only_monthly_since_suggests_six_monthly(form):
+    today = date(2026, 12, 3)
+    periods = form[5]
+    _visit(form, periods[1], _months_ago(today, 7))
+    _visit(form, periods[1], _months_ago(today, 3))
+    _visit(form, periods[1], today - timedelta(days=10))
+    assert _suggest(form, today) == (6, True)
+
+
+def test_first_periodic_visit_thirteen_months_ago_suggests_twelve_monthly(form):
+    today = date(2026, 12, 3)
+    _visit(form, form[5][1], _months_ago(today, 13))
+    _visit(form, form[5][1], today - timedelta(days=10))
+    assert _suggest(form, today) == (12, True)
+
+
+def test_first_periodic_visit_two_days_ago_suggests_monthly_with_history(form):
+    today = date(2026, 12, 3)
+    _visit(form, form[5][1], today - timedelta(days=2))
     assert _suggest(form, today) == (1, True)
 
 
@@ -222,3 +243,61 @@ def test_seed_is_still_idempotent(form):
     company, *_ = form
     clear_template(company)
     assert seed_default_template(company.id).pk == seed_default_template(company.id).pk
+
+
+def test_another_firms_elevator_id_is_a_404(form):
+    from apps.elevators.models import Elevator
+
+    other = make_company("Y", keep_default=False)
+    with company_context(other.id):
+        from apps.customers.models import Customer, CustomerType
+        from apps.properties.models import Building, BuildingType
+
+        customer = Customer.objects.create(
+            company=other, type=CustomerType.CORPORATE, legal_name="C"
+        )
+        building = Building.objects.create(
+            company=other,
+            customer=customer,
+            name="B",
+            type=BuildingType.RESIDENTIAL,
+            address_note="x",
+        )
+        foreign = Elevator.objects.create(company=other, building=building, qr_token="f" * 24)
+    _c, owner, *_ = form
+    response = api_for(owner).get(URL, {"elevator": str(foreign.id)})
+    assert response.status_code == 404
+    assert "Theirs" not in response.content.decode()
+
+
+def test_the_template_read_costs_a_fixed_number_of_queries(form):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    company, owner, _e, _c, template, _p = form
+    client = api_for(owner)
+    with CaptureQueriesContext(connection) as before:
+        assert client.get(URL).status_code == 200
+    for months in (2, 3, 4, 5):
+        add_item(company, add_period(company, template, months, f"P{months}"), "x")
+    with CaptureQueriesContext(connection) as after:
+        assert client.get(URL).status_code == 200
+    assert len(after) == len(before)
+
+
+def test_seed_returns_the_winner_when_it_loses_the_race(form, monkeypatch):
+    from apps.maintenance import templates
+
+    company, *_ = form
+    clear_template(company)
+    winner = seed_default_template(company.id)
+    real = templates._live_template
+    calls = {"n": 0}
+
+    def blind_first(company_id):
+        calls["n"] += 1
+        return None if calls["n"] == 1 else real(company_id)
+
+    monkeypatch.setattr(templates, "_live_template", blind_first)
+    assert seed_default_template(company.id).pk == winner.pk
+    assert calls["n"] == 2

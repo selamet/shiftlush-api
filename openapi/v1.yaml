@@ -15367,6 +15367,23 @@ components:
       - signed
       type: string
       description: '* `signed` - Signed'
+    TemplateItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - label
+      - order
     TemplatePeriod:
       type: object
       properties:
@@ -15383,8 +15400,7 @@ components:
         items:
           type: array
           items:
-            type: object
-            additionalProperties: {}
+            $ref: '#/components/schemas/TemplateItem'
           readOnly: true
       required:
       - id

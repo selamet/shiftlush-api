@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from django.db.models import Prefetch
 from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -30,16 +31,13 @@ class TemplateItemSerializer(serializers.ModelSerializer[ChecklistTemplateItem])
 
 
 class TemplatePeriodSerializer(serializers.ModelSerializer[ChecklistPeriod]):
-    items = serializers.SerializerMethodField()
+    # Live items, prefetched in form order into `live_items` by the view.
+    items = TemplateItemSerializer(many=True, source="live_items", read_only=True)
 
     class Meta:
         model = ChecklistPeriod
         fields = ["id", "name", "months", "items"]
         read_only_fields = fields
-
-    def get_items(self, period: ChecklistPeriod) -> list[dict[str, Any]]:
-        # Live items only; the period's items were prefetched in that order.
-        return list(TemplateItemSerializer(period.live_items, many=True).data)  # type: ignore[attr-defined]
 
 
 class ChecklistTemplateSerializer(serializers.Serializer[Any]):
@@ -80,13 +78,17 @@ class ChecklistTemplateView(APIView):
     def get(self, request: Request) -> Response:
         company_id = authenticated_company_id(request)
         template = seed_default_template(company_id)
-        periods = list(live_periods(template))
-        for period in periods:
-            period.live_items = list(  # type: ignore[attr-defined]
-                period.items.filter(archived_at__isnull=True, is_deleted=False).order_by(
-                    "order", "id"
+        periods = list(
+            live_periods(template).prefetch_related(
+                Prefetch(
+                    "items",
+                    queryset=ChecklistTemplateItem.objects.filter(
+                        archived_at__isnull=True, is_deleted=False
+                    ).order_by("order", "id"),
+                    to_attr="live_items",
                 )
             )
+        )
         payload: dict[str, Any] = {
             "id": template.pk,
             "name": template.name,
