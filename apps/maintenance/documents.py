@@ -77,12 +77,17 @@ def _signature_ids(visit: MaintenanceVisit) -> dict[str, str]:
     return found
 
 
-def build_form_html(visit: MaintenanceVisit, images: Mapping[str, str] | None = None) -> str:
+def build_form_html(
+    visit: MaintenanceVisit,
+    images: Mapping[str, str] | None = None,
+    signatures: Mapping[str, str] | None = None,
+) -> str:
     """The form's page. `images` maps an attachment id to a `data:` URI."""
     company = visit.company
     elevator = visit.elevator
     building = elevator.building
-    signatures = _signature_ids(visit)
+    if signatures is None:
+        signatures = _signature_ids(visit)
     technician = visit.technician
     context = {
         "visit": visit,
@@ -103,13 +108,15 @@ def build_form_html(visit: MaintenanceVisit, images: Mapping[str, str] | None = 
     return render_to_string("maintenance/visit_form.html", context)
 
 
-def fetch_form_images(visit: MaintenanceVisit) -> dict[str, str]:
+def fetch_form_images(
+    visit: MaintenanceVisit, signatures: Mapping[str, str] | None = None
+) -> dict[str, str]:
     """The logo and both signatures as `data:` URIs, by attachment id.
 
     One that cannot be read is left out and logged: the form then shows the name
     alone and is still made.
     """
-    wanted = set(_signature_ids(visit).values())
+    wanted = set((signatures if signatures is not None else _signature_ids(visit)).values())
     if visit.company.logo_id:
         wanted.add(str(visit.company.logo_id))
     images: dict[str, str] = {}
@@ -131,7 +138,8 @@ def render_form_pdf(visit: MaintenanceVisit) -> bytes:
         raise PdfRenderingUnavailable(
             "WeasyPrint is not available. Install the 'pdf' dependency group and Pango."
         ) from exc
-    html = build_form_html(visit, fetch_form_images(visit))
+    signatures = _signature_ids(visit)
+    html = build_form_html(visit, fetch_form_images(visit, signatures), signatures)
     return bytes(HTML(string=html).write_pdf())
 
 

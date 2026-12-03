@@ -2,21 +2,25 @@
 
 from __future__ import annotations
 
+import io
 from datetime import time
+from html import escape
 from typing import Any
 
 import pytest
 from django.urls import reverse
 
-from apps.maintenance.documents import build_form_html, render_form_pdf
+from apps.elevators.models import Elevator
+from apps.maintenance.documents import build_form_html, form_filename, render_form_pdf
 from apps.maintenance.models import (
-    ChecklistItem,
+    ChecklistPeriod,
     ChecklistResult,
     ChecklistTemplateItem,
     MaintenanceVisit,
     MaintenanceVisitItem,
     SignatureStatus,
 )
+from apps.maintenance.templates import cumulative_items
 from apps.reports.documents import PdfRenderingUnavailable
 from core.context import company_context
 from tests import test_portal
@@ -141,32 +145,80 @@ class TestThePage:
         assert "Renamed" not in before
 
 
-class TestThePdf:
+def twelve_monthly(site: Any) -> tuple[MaintenanceVisit, list[str]]:
+    """The site's visit on the firm's seeded form: every item of the 12 month period, answered."""
+    visit = answered(site)
+    company = site.shop.company
+    with company_context(company.id):
+        MaintenanceVisitItem.objects.filter(visit=visit).delete()
+        period = ChecklistPeriod.objects.order_by("-months").first()
+        assert period is not None
+        items = list(cumulative_items(period))
+        labels = []
+        for number, item in enumerate(items):
+            attention = number % 17 == 0
+            MaintenanceVisitItem.objects.create(
+                company=company,
+                visit=visit,
+                template_item=item,
+                label=item.label,
+                section=item.period.name,
+                order=number,
+                result=(
+                    ChecklistResult.ATTENTION_NEEDED
+                    if attention
+                    else ChecklistResult.NOT_APPLICABLE
+                    if number % 11 == 0
+                    else ChecklistResult.OK
+                ),
+                note="uzun not " * 30 if attention else "",
+            )
+            labels.append(item.label)
+        MaintenanceVisit.objects.filter(pk=visit.pk).update(
+            period_name=period.name,
+            risk_notes="risk " * 200,
+            parts_replaced="parca " * 120,
+            work_notes="not " * 300,
+        )
+        return MaintenanceVisit.objects.get(pk=visit.pk), labels
+
+
+class TestTheFullForm:
+    def test_twelve_monthly_html_lists_all_66_answers(self, world):
+        visit, labels = twelve_monthly(world["ours"])
+        assert len(labels) == 66
+        html = page(visit)
+        for label in labels:
+            assert escape(label) in html
+        assert html.count('<tr class="row') == 66
+        assert "Bakım türü" in html
+
+    def test_the_period_is_its_own_header_field(self, world):
+        visit, _ = twelve_monthly(world["ours"])
+        html = page(visit)
+        assert '<td class="accent">Bakım türü</td><td class="line">12' in html
+        legacy = page(world["neighbour"].visit)
+        assert "Bakım türü" not in legacy
+
     def test_twelve_monthly_visit_with_long_notes_renders_pdf(self, world):
         pytest.importorskip("weasyprint")
-        visit = answered(world["ours"])
-        company = visit.company
-        with company_context(company.id):
-            for number in range(13):
-                MaintenanceVisitItem.objects.create(
-                    company=company,
-                    visit=visit,
-                    item=list(ChecklistItem.values)[3 + number],
-                    label=f"Madde {number} " + "uzun metin " * 8,
-                    section=("12 aylik bakim", "Aylik bakim")[number % 2],
-                    order=10 + number,
-                    result=ChecklistResult.OK,
-                    note="not " * 40,
-                )
-            MaintenanceVisit.objects.filter(pk=visit.pk).update(
-                risk_notes="risk " * 200, work_notes="not " * 300
-            )
-            fresh = MaintenanceVisit.objects.get(pk=visit.pk)
+        visit, _ = twelve_monthly(world["ours"])
+        with company_context(visit.company_id):
             try:
-                pdf = render_form_pdf(fresh)
+                pdf = render_form_pdf(visit)
             except PdfRenderingUnavailable:
                 pytest.skip("WeasyPrint cannot load its system libraries here")
         assert pdf.startswith(b"%PDF")
+        pypdf = pytest.importorskip("pypdf")
+        assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) <= 3
+
+    def test_the_filename_is_ascii_for_a_turkish_registration_number(self, world):
+        visit = world["ours"].visit
+        Elevator.unscoped.filter(pk=visit.elevator_id).update(registration_number="İST-Ş 12")
+        fresh = MaintenanceVisit.unscoped.select_related("elevator").get(pk=visit.pk)
+        name = form_filename(fresh)
+        assert name.isascii()
+        assert name.startswith("bakim-foyu-ST-12-")
 
 
 def form_url(visit: MaintenanceVisit) -> str:

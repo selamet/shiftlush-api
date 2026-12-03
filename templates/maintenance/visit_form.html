@@ -57,6 +57,7 @@ keeps its own question and section) and whichever company the visit belongs to.
         </td>
         <td class="right">
           <table style="width: 100%">
+            {% if visit.period_name %}<tr><td class="accent">Bakım türü</td><td class="line">{{ visit.period_name }}</td></tr>{% endif %}
             <tr><td class="accent">Tarih</td><td class="line">{{ visit.visit_date|tr_date }}</td></tr>
             <tr><td class="accent">Başlama saati</td><td class="line">{% if visit.started_at %}{{ visit.started_at|time:"H:i" }}{% endif %}</td></tr>
             <tr><td class="accent">Bitiş saati</td><td class="line">{% if visit.finished_at %}{{ visit.finished_at|time:"H:i" }}{% endif %}</td></tr>
@@ -70,7 +71,7 @@ keeps its own question and section) and whichever company the visit belongs to.
       </tr>
     </table>
 
-    <div class="customer"><span class="accent">MÜŞTERİ:</span> <strong>{{ customer_name }}</strong> · {{ building_name }}{% if lift_name %} · {{ lift_name }}{% endif %}{% if visit.period_name %} · <strong>{{ visit.period_name }}</strong>{% endif %}</div>
+    <div class="customer"><span class="accent">MÜŞTERİ:</span> <strong>{{ customer_name }}</strong> · {{ building_name }}{% if lift_name %} · {{ lift_name }}{% endif %}</div>
 
     <div class="columns">
       {% for section in sections %}
