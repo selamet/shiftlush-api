@@ -104,8 +104,9 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
         contract = serializer.validated_data["contract"]
         services.ensure_active_contract(elevator=elevator, contract=contract)
         super().perform_create(serializer)
-        services.recalculate_next_maintenance(elevator)
         assert isinstance(serializer.instance, MaintenanceVisit)
+        services.fill_lift_details(serializer.instance)
+        services.recalculate_next_maintenance(elevator)
         services.sync_plan_for_visit(serializer.instance)
 
     def perform_update(self, serializer: BaseSerializer[MaintenanceVisit]) -> None:

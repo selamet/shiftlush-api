@@ -10348,6 +10348,44 @@ components:
       - date_from
       - date_to
       - period
+    FormAnswerRequest:
+      type: object
+      description: 'One answer on a visit: to an item of the firm''s form, or a legacy
+        fixed-list key.'
+      properties:
+        template_item:
+          type: string
+          format: uuid
+          description: An item of the firm's form (GET /maintenance/checklist-template/).
+        item:
+          allOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          description: |-
+            Deprecated: the legacy fixed-list key. Refused when a visit is created; only corrects a visit recorded before the firm's form.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
+        result:
+          $ref: '#/components/schemas/MaintenanceChecklistResult'
+        note:
+          type: string
+          default: ''
+      required:
+      - result
     GeocodeMatch:
       type: object
       description: One level of the address, resolved to a row the client can select.
@@ -11397,7 +11435,11 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SetChecklistItemRequest'
+            $ref: '#/components/schemas/FormAnswerRequest'
+          description: On create, answers to the form of `checklist_period` as {template_item,
+            result, note}; a completed visit answers every item that was on the form
+            at `template_loaded_at`. The legacy {item, ...} only corrects a visit
+            recorded without a period.
         signature_status:
           oneOf:
           - $ref: '#/components/schemas/SignatureStatusEnum'
@@ -11413,6 +11455,44 @@ components:
           type: string
           format: date-time
           nullable: true
+        checklist_period:
+          type: string
+          format: uuid
+          description: The period of the firm's form this visit was filled from. Optional;
+            required when `items` are sent.
+        template_loaded_at:
+          type: string
+          format: date-time
+          writeOnly: true
+          description: 'The template response''s `loaded_at`, echoed back. Required
+            with `checklist_period`: items added after it are not required, answers
+            to items archived after it are accepted. A time ahead of the server''s
+            counts as now.'
+        started_at:
+          type: string
+          format: time
+          nullable: true
+        finished_at:
+          type: string
+          format: time
+          nullable: true
+        risk_notes:
+          type: string
+        drive_type:
+          oneOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        serial_number:
+          type: string
+          maxLength: 100
+        technician_signature_status:
+          description: |-
+            signed when the technician signed the form; the image follows as an attachment. Required on a completed visit with a period recorded by the technician named on it.
+
+            * `signed` - Signed
+          oneOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
       required:
       - contract
       - elevator
@@ -13581,7 +13661,11 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SetChecklistItemRequest'
+            $ref: '#/components/schemas/FormAnswerRequest'
+          description: On create, answers to the form of `checklist_period` as {template_item,
+            result, note}; a completed visit answers every item that was on the form
+            at `template_loaded_at`. The legacy {item, ...} only corrects a visit
+            recorded without a period.
         signature_status:
           oneOf:
           - $ref: '#/components/schemas/SignatureStatusEnum'
@@ -13597,6 +13681,44 @@ components:
           type: string
           format: date-time
           nullable: true
+        checklist_period:
+          type: string
+          format: uuid
+          description: The period of the firm's form this visit was filled from. Optional;
+            required when `items` are sent.
+        template_loaded_at:
+          type: string
+          format: date-time
+          writeOnly: true
+          description: 'The template response''s `loaded_at`, echoed back. Required
+            with `checklist_period`: items added after it are not required, answers
+            to items archived after it are accepted. A time ahead of the server''s
+            counts as now.'
+        started_at:
+          type: string
+          format: time
+          nullable: true
+        finished_at:
+          type: string
+          format: time
+          nullable: true
+        risk_notes:
+          type: string
+        drive_type:
+          oneOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        serial_number:
+          type: string
+          maxLength: 100
+        technician_signature_status:
+          description: |-
+            signed when the technician signed the form; the image follows as an attachment. Required on a completed visit with a period recorded by the technician named on it.
+
+            * `signed` - Signed
+          oneOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     PatchedNonConformityEditRequest:
       type: object
       description: |-
@@ -15058,19 +15180,6 @@ components:
       - last_used_at
       - signed_in_at
       - user_agent
-    SetChecklistItemRequest:
-      type: object
-      properties:
-        item:
-          $ref: '#/components/schemas/MaintenanceChecklistItem'
-        result:
-          $ref: '#/components/schemas/MaintenanceChecklistResult'
-        note:
-          type: string
-          default: ''
-      required:
-      - item
-      - result
     SignatureStateEnum:
       enum:
       - signed
@@ -15778,6 +15887,8 @@ components:
       - INSTALLATION_DATE_IN_FUTURE
       - PLANNED_DATE_OUTSIDE_PERIOD
       - PLANNED_DATE_IN_PAST
+      - CHECKLIST_INCOMPLETE
+      - CHECKLIST_ITEM_NOT_IN_PERIOD
       - RECORD_IN_USE
       - DUPLICATE_REGISTRATION_NUMBER
       - DUPLICATE_CONTRACT_NUMBER
@@ -15850,6 +15961,8 @@ components:
         * `INSTALLATION_DATE_IN_FUTURE` - Installation date cannot be in the future
         * `PLANNED_DATE_OUTSIDE_PERIOD` - A planned visit's day must fall inside its month
         * `PLANNED_DATE_IN_PAST` - A visit cannot be planned for a past day
+        * `CHECKLIST_INCOMPLETE` - A completed visit answers every item its period listed when the form was loaded
+        * `CHECKLIST_ITEM_NOT_IN_PERIOD` - The answered item is not on the form of the visit's period
         * `RECORD_IN_USE` - Record is referenced by other records
         * `DUPLICATE_REGISTRATION_NUMBER` - Registration number already exists for this company
         * `DUPLICATE_CONTRACT_NUMBER` - Contract number already exists for this company

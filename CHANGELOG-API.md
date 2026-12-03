@@ -791,6 +791,36 @@ carried as compatibility shims nobody will ever remove.
 
 ### Changed since the first draft
 
+- **Breaking: a visit is created on the firm's form; `item` is refused on
+  create** (GH-169).
+  - `POST /maintenance-visits/` takes `checklist_period` (one of the firm's
+    live periods; another firm's or an archived one is `does_not_exist`),
+    `template_loaded_at` (required with a period: echo the template's
+    `loaded_at`; a time ahead of the server's counts as now), `started_at`,
+    `finished_at`, `risk_notes`, `drive_type`, `serial_number` and
+    `technician_signature_status`.
+  - `items` on create are `{template_item, result, note}`. An answer with the
+    legacy `item` key is `400` with code `legacy_item` on `items`; answers sent
+    without `checklist_period` are `400 required` on `checklist_period`.
+  - An answer to an item that was not on the period's form when it was loaded
+    (another period's, or archived before `template_loaded_at`) is
+    `400 CHECKLIST_ITEM_NOT_IN_PERIOD`. A `completed` visit that leaves out an
+    item that was live at `template_loaded_at` is `400 CHECKLIST_INCOMPLETE`;
+    items added since are not required, and answers to items archived since
+    are accepted. `incomplete` and `access_denied` visits may answer part of
+    the form, or send no period at all.
+  - The server copies each answer's label, section (the period's name) and
+    order onto the visit, and sets `period_name`.
+  - A `completed` visit with a period recorded by the technician named on it
+    needs `technician_signature_status: "signed"` (`400 required`). A visit the
+    office records for a technician does not.
+  - The lift's `drive_type` and `serial_number` are filled from the visit when
+    the lift has none; a value the lift already has is never overwritten.
+  - `PATCH` still corrects legacy visits with `item`; it refuses `item` on a
+    visit with a period and does not yet change answers to the firm's form.
+  - Made in place because v1 is not frozen; the web form moves to the
+    template in the same release.
+
 - **Breaking: the customer no longer carries an address of its own.**
   `CustomerWrite` no longer accepts `neighborhood`, `street`, `building_number`
   or `unit_number` (sending one is a 400, like any undeclared field), and

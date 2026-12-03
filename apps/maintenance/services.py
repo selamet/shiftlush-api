@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta
 from typing import NotRequired, TypedDict
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.contracts.models import Contract, ContractElevator, ContractStatus
@@ -31,22 +32,33 @@ from apps.elevators.models import Elevator
 from apps.maintenance.models import (
     LEGACY_LABELS,
     LEGACY_SECTION,
+    ChecklistPeriod,
+    ChecklistTemplateItem,
     MaintenanceVisit,
     MaintenanceVisitItem,
     PlannedVisit,
     PlannedVisitStatus,
     VisitStatus,
 )
+from apps.maintenance.templates import cumulative_items
 from apps.notifications.models import Notification, NotificationKind
 from apps.notifications.services import notify
 from apps.users.models import Role, User, UserCustomer
 from core.error_codes import ErrorCode
-from core.exceptions import BusinessRuleError
+from core.exceptions import BusinessRuleError, field_error
 from core.scheduling import local_today
 
 
 class ChecklistEntry(TypedDict):
     item: str
+    result: str
+    note: NotRequired[str | None]
+
+
+class FormAnswer(TypedDict):
+    """One answer to the firm's own form, as the write serializer validated it."""
+
+    template_item: ChecklistTemplateItem
     result: str
     note: NotRequired[str | None]
 
@@ -131,6 +143,100 @@ def set_checklist(
         )
         for entry in items
     ]
+
+
+def _form_as_loaded(period: ChecklistPeriod, loaded_at: datetime) -> list[ChecklistTemplateItem]:
+    """The items the form of `period` listed at `loaded_at`, in form order.
+
+    Today's cumulative set (`cumulative_items`), plus what was on the form then
+    and has been archived since: an item archived after `loaded_at`, or any
+    live-then item of a period archived after it. Items added since are in it
+    too; they are allowed, not required.
+    """
+    return list(
+        ChecklistTemplateItem.objects.filter(
+            period__template_id=period.template_id,
+            period__months__lte=period.months,
+            period__is_deleted=False,
+        )
+        .filter(Q(period__archived_at__isnull=True) | Q(period__archived_at__gt=loaded_at))
+        .filter(Q(archived_at__isnull=True) | Q(archived_at__gt=loaded_at))
+        .select_related("period")
+        .order_by("period__months", "period_id", "order", "id")
+    )
+
+
+def record_form_answers(
+    *,
+    visit: MaintenanceVisit,
+    period: ChecklistPeriod,
+    answers: list[FormAnswer],
+    loaded_at: datetime,
+    completed: bool,
+) -> None:
+    """Record a new visit's answers to the firm's form, checked against it as loaded.
+
+    Spec 2026-12-03-maintenance-form-templates-design ("API"). `loaded_at` is the
+    moment the device fetched the form (the template response's `loaded_at`,
+    echoed back), so a phone that sat offline while the office edited the form
+    is judged by the form it showed:
+
+    - every answer is to an item that form listed (`CHECKLIST_ITEM_NOT_IN_PERIOD`
+      otherwise), which also keeps out another period's items;
+    - a completed visit answers every item still live that existed by then
+      (`CHECKLIST_INCOMPLETE` otherwise). Items added later are not required.
+
+    Each row copies the item's label, its period's name as the section, and its
+    position on the form, so a later edit of the template never rewrites what
+    the visit said. Called inside the visit's transaction; a refusal rolls the
+    visit back with it.
+    """
+    on_form = _form_as_loaded(period, loaded_at)
+    position = {item.pk: index for index, item in enumerate(on_form, start=1)}
+    by_id = {item.pk: item for item in on_form}
+
+    if any(answer["template_item"].pk not in by_id for answer in answers):
+        raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+
+    if completed:
+        answered = {answer["template_item"].pk for answer in answers}
+        required = cumulative_items(period).filter(created_at__lte=loaded_at)
+        if any(pk not in answered for pk in required.values_list("pk", flat=True)):
+            raise field_error("items", ErrorCode.CHECKLIST_INCOMPLETE)
+
+    for answer in answers:
+        item = by_id[answer["template_item"].pk]
+        MaintenanceVisitItem.objects.create(
+            company_id=visit.company_id,
+            visit=visit,
+            template_item=item,
+            label=item.label,
+            section=item.period.name,
+            order=position[item.pk],
+            result=answer["result"],
+            note=answer.get("note") or "",
+        )
+    visit.period_name = period.name
+    visit.save(update_fields=["period_name", "updated_at"])
+
+
+def fill_lift_details(visit: MaintenanceVisit) -> None:
+    """Write the visit's drive type and serial number onto a lift that has none.
+
+    Decision 5 of the form design: the technician reads them off the lift, and
+    a blank on the lift's own record is filled from the form. A value the lift
+    already has is never overwritten; the visit keeps its own copy either way.
+    """
+    elevator = visit.elevator
+    changed = [
+        name
+        for name in ("drive_type", "serial_number")
+        if not getattr(elevator, name) and getattr(visit, name)
+    ]
+    for name in changed:
+        setattr(elevator, name, getattr(visit, name))
+    if changed:
+        elevator.save(update_fields=[*changed, "updated_at"])
 
 
 # ---------------------------------------------------------------------------

@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from apps.maintenance import services
 from apps.maintenance.models import (
     ChecklistItem,
+    ChecklistPeriod,
     ChecklistResult,
+    ChecklistTemplateItem,
     MaintenanceVisit,
     MaintenanceVisitItem,
     PlannedVisit,
@@ -125,8 +128,13 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
         return f"{user.first_name} {user.last_name}".strip()
 
 
-def _each_item_once(items: list[dict[str, str]]) -> list[dict[str, str]]:
-    seen = {entry["item"] for entry in items}
+def _each_item_once(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    seen = {
+        ("template_item", entry["template_item"].pk)
+        if entry.get("template_item") is not None
+        else ("item", entry.get("item"))
+        for entry in items
+    }
     if len(seen) != len(items):
         raise serializers.ValidationError("Each checklist item may appear at most once.")
     return items
@@ -148,8 +156,41 @@ class SetChecklistItemSerializer(serializers.Serializer[Any]):
 class SetChecklistSerializer(serializers.Serializer[Any]):
     items = SetChecklistItemSerializer(many=True)
 
-    def validate_items(self, items: list[dict[str, str]]) -> list[dict[str, str]]:
+    def validate_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return _each_item_once(items)
+
+
+def _legacy_item_refused() -> serializers.ValidationError:
+    return serializers.ValidationError(
+        {"items": serializers.ErrorDetail("Use template_item.", code="legacy_item")}
+    )
+
+
+class FormAnswerSerializer(serializers.Serializer[Any]):
+    """One answer on a visit: to an item of the firm's form, or a legacy fixed-list key."""
+
+    # The tenant-scoped manager itself, not a queryset: DRF calls .all() on it
+    # per request, so another firm's item is "does not exist".
+    template_item = serializers.PrimaryKeyRelatedField(
+        queryset=ChecklistTemplateItem.objects,
+        required=False,
+        help_text="An item of the firm's form (GET /maintenance/checklist-template/).",
+    )
+    item = serializers.ChoiceField(
+        choices=ChecklistItem.choices,
+        required=False,
+        help_text="Deprecated: the legacy fixed-list key. Refused when a visit is created; "
+        "only corrects a visit recorded before the firm's form.",
+    )
+    result = serializers.ChoiceField(choices=ChecklistResult.choices)
+    note = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if ("template_item" in attrs) == ("item" in attrs):
+            raise serializers.ValidationError(
+                serializers.ErrorDetail("Send template_item or item, not both.", code="invalid")
+            )
+        return attrs
 
 
 class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[MaintenanceVisit]):
@@ -160,7 +201,28 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
     # The checklist, in the same request as the visit, so a phone sending from
     # its outbox records the whole form or none of it. Sending it replaces the
     # visit's checklist; leaving it out leaves the checklist alone.
-    items = SetChecklistItemSerializer(many=True, required=False)
+    items = FormAnswerSerializer(
+        many=True,
+        required=False,
+        help_text="On create, answers to the form of `checklist_period` as "
+        "{template_item, result, note}; a completed visit answers every item that "
+        "was on the form at `template_loaded_at`. The legacy {item, ...} only "
+        "corrects a visit recorded without a period.",
+    )
+    # Rebound in get_fields to the firm's live periods.
+    checklist_period = serializers.PrimaryKeyRelatedField(
+        queryset=ChecklistPeriod.objects.none(),
+        required=False,
+        help_text="The period of the firm's form this visit was filled from. Optional; "
+        "required when `items` are sent.",
+    )
+    template_loaded_at = serializers.DateTimeField(
+        write_only=True,
+        required=False,
+        help_text="The template response's `loaded_at`, echoed back. Required with "
+        "`checklist_period`: items added after it are not required, answers to items "
+        "archived after it are accepted. A time ahead of the server's counts as now.",
+    )
 
     class Meta:
         model = MaintenanceVisit
@@ -178,7 +240,22 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
             "signer_name",
             "signer_role",
             "signed_at",
+            "checklist_period",
+            "template_loaded_at",
+            "started_at",
+            "finished_at",
+            "risk_notes",
+            "drive_type",
+            "serial_number",
+            "technician_signature_status",
         ]
+        extra_kwargs = {
+            "technician_signature_status": {
+                "help_text": "signed when the technician signed the form; the image follows "
+                "as an attachment. Required on a completed visit with a period recorded by "
+                "the technician named on it."
+            }
+        }
 
     def get_fields(self) -> dict[str, Any]:
         fields = super().get_fields()
@@ -196,21 +273,39 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
         if company_id is not None:
             technician = cast(serializers.PrimaryKeyRelatedField[User], fields["technician"])
             technician.queryset = User.objects.filter(company_id=company_id, is_active=True)
+        # Built per request: the tenant manager fixes its company when the
+        # queryset is made. Another firm's period, or an archived one, is "does
+        # not exist", the same as an id never issued.
+        period = cast(
+            serializers.PrimaryKeyRelatedField[ChecklistPeriod], fields["checklist_period"]
+        )
+        period.queryset = ChecklistPeriod.objects.filter(
+            archived_at__isnull=True, template__is_deleted=False
+        )
         return fields
 
-    def validate_items(self, items: list[dict[str, str]]) -> list[dict[str, str]]:
+    def validate_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return _each_item_once(items)
 
     def create(self, validated_data: dict[str, Any]) -> MaintenanceVisit:
-        items = validated_data.pop("items", None)
+        answers = validated_data.pop("items", None) or []
+        loaded_at = validated_data.pop("template_loaded_at", None)
         visit = super().create(validated_data)
-        if items is not None:
-            services.set_checklist(visit=visit, items=items)
+        period = visit.checklist_period
+        if period is not None:
+            services.record_form_answers(
+                visit=visit,
+                period=period,
+                answers=answers,
+                loaded_at=loaded_at or timezone.now(),
+                completed=visit.status == VisitStatus.COMPLETED,
+            )
         return visit
 
     def update(
         self, instance: MaintenanceVisit, validated_data: dict[str, Any]
     ) -> MaintenanceVisit:
+        validated_data.pop("template_loaded_at", None)
         items = validated_data.pop("items", None)
         # The building signed for what the visit said then; any later edit is
         # marked, for good, wherever the signature is shown.
@@ -253,7 +348,65 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
             raise serializers.ValidationError(
                 {"technician": serializers.ErrorDetail("This field is required.", code="required")}
             )
+
+        if self.instance is None:
+            self._check_form(attrs, user)
+        else:
+            self._check_correction(self.instance, attrs)
         return attrs
+
+    def _check_form(self, attrs: dict[str, Any], user: User) -> None:
+        """A new visit: answers to the firm's form, never the legacy fixed list.
+
+        Whether each answer belongs to the period, and whether a completed visit
+        answered everything, is `services.record_form_answers`'s to say: it
+        needs the period's items as they were at `template_loaded_at`.
+        """
+        answers = attrs.get("items") or []
+        if any("item" in answer for answer in answers):
+            raise _legacy_item_refused()
+        period = attrs.get("checklist_period")
+        if period is None:
+            if answers:
+                raise _required("checklist_period")
+            attrs.pop("template_loaded_at", None)
+            return
+        loaded_at = attrs.get("template_loaded_at")
+        if loaded_at is None:
+            raise _required("template_loaded_at")
+        # The server's clock: a phone set ahead cannot excuse items added later.
+        attrs["template_loaded_at"] = min(loaded_at, timezone.now())
+        # Decision 1: the technician signs a form they recorded themselves. A
+        # visit typed in by the office on their behalf carries their name only.
+        if (
+            attrs.get("status") == VisitStatus.COMPLETED
+            and attrs["technician"].pk == user.pk
+            and attrs.get("technician_signature_status") != "signed"
+        ):
+            raise _required("technician_signature_status")
+
+    def _check_correction(self, visit: MaintenanceVisit, attrs: dict[str, Any]) -> None:
+        """An edit corrects legacy answers only; form answers are left alone for now."""
+        answers = attrs.get("items")
+        if answers is None:
+            return
+        if visit.checklist_period_id is not None and any("item" in a for a in answers):
+            raise _legacy_item_refused()
+        if any("template_item" in answer for answer in answers):
+            raise serializers.ValidationError(
+                {
+                    "items": serializers.ErrorDetail(
+                        "Answers to the firm's form cannot be changed here.",
+                        code="not_supported",
+                    )
+                }
+            )
+
+
+def _required(field: str) -> serializers.ValidationError:
+    return serializers.ValidationError(
+        {field: serializers.ErrorDetail("This field is required.", code="required")}
+    )
 
 
 # ---------------------------------------------------------------------------
