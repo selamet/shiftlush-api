@@ -11,8 +11,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Max
+from django.http import Http404
 from django.utils import timezone
 
 from apps.maintenance.models import (
@@ -34,13 +35,39 @@ def live_items(period: ChecklistPeriod) -> list[ChecklistTemplateItem]:
     )
 
 
+def _lock_template(template_id: UUID) -> ChecklistTemplate:
+    """Serialise the edits that must agree on the template's set of periods.
+
+    Always taken before a period lock, so two edits cannot wait on each other.
+    """
+    return ChecklistTemplate.objects.select_for_update().get(pk=template_id)
+
+
+def _lock_period(period_id: UUID) -> ChecklistPeriod:
+    return ChecklistPeriod.objects.select_for_update().select_related("template").get(pk=period_id)
+
+
+def _save_months(period: ChecklistPeriod, fields: list[str]) -> None:
+    # Belt and braces: the lock keeps two requests apart, the constraint has the last word.
+    try:
+        with transaction.atomic():
+            period.save(update_fields=[*fields, "updated_at"])
+    except IntegrityError:
+        raise field_error("months", ErrorCode.CHECKLIST_PERIOD_MONTHS_TAKEN) from None
+
+
 @transaction.atomic
 def add_period(*, template: ChecklistTemplate, name: str, months: int) -> ChecklistPeriod:
+    _lock_template(template.pk)
     if live_periods(template).filter(months=months).exists():
         raise field_error("months", ErrorCode.CHECKLIST_PERIOD_MONTHS_TAKEN)
-    return ChecklistPeriod.objects.create(
-        company_id=template.company_id, template=template, name=name, months=months
-    )
+    try:
+        with transaction.atomic():
+            return ChecklistPeriod.objects.create(
+                company_id=template.company_id, template=template, name=name, months=months
+            )
+    except IntegrityError:
+        raise field_error("months", ErrorCode.CHECKLIST_PERIOD_MONTHS_TAKEN) from None
 
 
 @transaction.atomic
@@ -48,6 +75,8 @@ def edit_period(
     period: ChecklistPeriod, *, name: str | None = None, months: int | None = None
 ) -> ChecklistPeriod:
     """Rename a period, or change its length while no visit has used it."""
+    template = _lock_template(period.template_id)
+    period = _lock_period(period.pk)
     changed: list[str] = []
     if name is not None and name != period.name:
         period.name = name
@@ -55,23 +84,27 @@ def edit_period(
     if months is not None and months != period.months:
         if MaintenanceVisit.objects.filter(checklist_period=period).exists():
             raise RecordInUse(ErrorCode.RECORD_IN_USE)
-        taken = live_periods(period.template).filter(months=months).exclude(pk=period.pk)
+        taken = live_periods(template).filter(months=months).exclude(pk=period.pk)
         if period.archived_at is None and taken.exists():
             raise field_error("months", ErrorCode.CHECKLIST_PERIOD_MONTHS_TAKEN)
         period.months = months
         changed.append("months")
     if changed:
-        period.save(update_fields=[*changed, "updated_at"])
+        _save_months(period, changed)
     return period
 
 
 @transaction.atomic
 def archive_period(period: ChecklistPeriod) -> ChecklistPeriod:
-    """Take a period off the form; refused while it still has live items."""
+    """Take a period off the form; refused while it has live items or is the last one."""
+    template = _lock_template(period.template_id)
+    period = _lock_period(period.pk)
     if period.archived_at is not None:
         return period
     if ChecklistTemplateItem.objects.filter(period=period, archived_at__isnull=True).exists():
         raise RecordInUse(ErrorCode.RECORD_IN_USE)
+    if not live_periods(template).exclude(pk=period.pk).exists():
+        raise field_error("period", ErrorCode.CHECKLIST_LAST_PERIOD)
     period.archived_at = timezone.now()
     period.save(update_fields=["archived_at", "updated_at"])
     return period
@@ -80,8 +113,10 @@ def archive_period(period: ChecklistPeriod) -> ChecklistPeriod:
 @transaction.atomic
 def add_item(*, period: ChecklistPeriod, label: str) -> ChecklistTemplateItem:
     """Append an item after everything the period ever had, archived included."""
-    # Serialise concurrent appends to one period (a no-op on SQLite).
-    ChecklistPeriod.objects.select_for_update().get(pk=period.pk)
+    # The period lock also serialises concurrent appends and an archive.
+    period = _lock_period(period.pk)
+    if period.archived_at is not None:
+        raise Http404
     last = ChecklistTemplateItem.objects.filter(period=period).aggregate(top=Max("order"))["top"]
     return ChecklistTemplateItem.objects.create(
         company_id=period.company_id, period=period, label=label, order=(last or 0) + 1
@@ -111,7 +146,7 @@ def reorder_items(period: ChecklistPeriod, item_ids: Sequence[UUID]) -> list[Che
     The list must be exactly the live items of this period: no repeats, no
     archived item, nothing of another period (`CHECKLIST_REORDER_MISMATCH`).
     """
-    ChecklistPeriod.objects.select_for_update().get(pk=period.pk)
+    _lock_period(period.pk)
     current = {item.pk: item for item in live_items(period)}
     if len(item_ids) != len(set(item_ids)) or set(item_ids) != set(current):
         raise field_error("item_ids", ErrorCode.CHECKLIST_REORDER_MISMATCH)

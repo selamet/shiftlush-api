@@ -731,6 +731,7 @@ carried as compatibility shims nobody will ever remove.
   `PATCH periods/{id}/` `{name?, months?}` (a rename always works; changing
   `months` is `409 RECORD_IN_USE` once any visit used the period);
   `POST periods/{id}/archive/` (`409 RECORD_IN_USE` while it has live items;
+  `400 CHECKLIST_LAST_PERIOD` for the form's last live period;
   archiving an archived period answers `200` again);
   `POST periods/{id}/reorder/` `{item_ids}` (exactly the period's live items,
   each once, else `400 CHECKLIST_REORDER_MISMATCH`; rewrites their order 1..n);

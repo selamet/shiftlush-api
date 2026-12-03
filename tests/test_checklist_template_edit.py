@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
 from uuid import uuid4
 
+import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -329,3 +331,63 @@ def test_a_recorded_visit_keeps_its_labels_after_a_rename_and_an_archive(form):
         assert rows.count() == len(items)
         assert set(rows.values_list("section", flat=True)) == {"M"}
         assert MaintenanceVisit.objects.get(pk=visit_id).checklist_period_id == periods[1].pk
+
+
+def test_the_last_live_period_cannot_be_archived(form):
+    company, owner, _e, _c, _t, periods = form
+    client = api_for(owner)
+    with company_context(company.id):
+        ChecklistTemplateItem.objects.filter(company=company).update(archived_at=timezone.now())
+    assert client.post(f"{PERIODS}{periods[12].pk}/archive/").status_code == 200
+    assert client.post(f"{PERIODS}{periods[6].pk}/archive/").status_code == 200
+    refused = client.post(f"{PERIODS}{periods[1].pk}/archive/")
+    assert refused.status_code == 400
+    assert code_of(refused) == ErrorCode.CHECKLIST_LAST_PERIOD.value
+    assert [p["months"] for p in client.get(TEMPLATE).json()["periods"]] == [1]
+
+
+def test_an_item_cannot_be_added_to_a_period_archived_meanwhile(form):
+    # A request that read the period before it was archived: the locked
+    # re-check refuses it, so no archived period ever holds a live item.
+    from django.http import Http404
+
+    from apps.maintenance import template_services
+
+    company, _owner, _e, _c, _t, periods = form
+    with company_context(company.id):
+        stale = ChecklistPeriod.objects.get(pk=periods[12].pk)
+        ChecklistTemplateItem.objects.filter(period=stale).update(archived_at=timezone.now())
+        template_services.archive_period(ChecklistPeriod.objects.get(pk=stale.pk))
+        with pytest.raises(Http404):
+            template_services.add_item(period=stale, label="Late")
+        assert not ChecklistTemplateItem.objects.filter(period=stale, label="Late").exists()
+
+
+def test_months_are_judged_on_the_locked_row_and_the_constraint_maps_to_400(form, monkeypatch):
+    from django.core.exceptions import ValidationError as _Unused  # noqa: F401
+    from rest_framework.exceptions import ValidationError
+
+    from apps.maintenance import template_services
+
+    company, _owner, _e, _c, template, periods = form
+    # The uniqueness read misses the clash (as a concurrent request would),
+    # so only the constraint stops the write.
+    monkeypatch.setattr(
+        template_services,
+        "live_periods",
+        lambda _t: ChecklistPeriod.objects.none(),
+    )
+    with company_context(company.id):
+        with pytest.raises(ValidationError) as added:
+            template_services.add_period(template=template, name="Dup", months=6)
+        assert (
+            cast("dict[str, Any]", added.value.detail)["months"].code
+            == ErrorCode.CHECKLIST_PERIOD_MONTHS_TAKEN.value
+        )
+        with pytest.raises(ValidationError) as moved:
+            template_services.edit_period(periods[1], months=6)
+        assert (
+            cast("dict[str, Any]", moved.value.detail)["months"].code
+            == ErrorCode.CHECKLIST_PERIOD_MONTHS_TAKEN.value
+        )
+        assert ChecklistPeriod.objects.get(pk=periods[1].pk).months == 1

@@ -56,6 +56,10 @@ class ErrorCode(models.TextChoices):
         "CHECKLIST_PERIOD_MONTHS_TAKEN",
         "The form already has a live period of that many months",
     )
+    CHECKLIST_LAST_PERIOD = (
+        "CHECKLIST_LAST_PERIOD",
+        "The form needs at least one live period, so the last one cannot be archived",
+    )
     CHECKLIST_REORDER_MISMATCH = (
         "CHECKLIST_REORDER_MISMATCH",
         "The list must name each live item of the period exactly once",

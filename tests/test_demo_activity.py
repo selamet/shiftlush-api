@@ -131,12 +131,15 @@ class TestVisitsAndThePlan:
             assert results == {ChecklistResult.OK, ChecklistResult.ATTENTION_NEEDED}
             known = {label for _n, _m, labels in DEFAULT_PERIODS for label in labels}
             assert set(demo_activity.ACTIVITY["form_attention_notes"]) <= known
-            # Every lift's half-yearly visits fall in a different month of the cycle.
-            per_lift: dict[Any, set[int]] = {}
+            # Half-yearly visits come every sixth month: a lift's are 6 months apart.
+            half_yearly: dict[Any, list[int]] = {}
             for visit, period in completed:
                 if period.months == 6:
-                    per_lift.setdefault(visit.elevator_id, set()).add(visit.visit_date.month)
-            assert all(len(found) <= 2 for found in per_lift.values())
+                    index = visit.visit_date.year * 12 + visit.visit_date.month
+                    half_yearly.setdefault(visit.elevator_id, []).append(index)
+            assert half_yearly
+            for months_seen in half_yearly.values():
+                assert {index % 6 for index in months_seen} == {months_seen[0] % 6}
 
     def test_the_plan_is_the_generators_and_closed_by_visits(self, seeded):
         today = local_today()
