@@ -5535,6 +5535,31 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/maintenance-visits/{id}/form.pdf/:
+    get:
+      operationId: maintenance_visits_form.pdf_retrieve
+      description: The visit's A4 form, rendered on request. `503` where the renderer
+        is missing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance visit.
+        required: true
+      tags:
+      - maintenance-visits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/maintenance-visits/{id}/set-checklist/:
     post:
       operationId: maintenance_visits_set_checklist_create
@@ -6834,6 +6859,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PortalVisit'
+          description: ''
+  /api/v1/portal/visits/{id}/form.pdf/:
+    get:
+      operationId: portal_visits_form.pdf_retrieve
+      description: The A4 form of one of the customer's visits, as the office reads
+        it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance visit.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/provinces/:
     get:

@@ -9,6 +9,7 @@ import django_filters
 from django.core.validators import RegexValidator
 from django.db import transaction
 from django.db.models import Count, Q, QuerySet
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, serializers, status
@@ -19,7 +20,7 @@ from rest_framework.serializers import BaseSerializer
 from rest_framework.viewsets import GenericViewSet
 
 from apps.companies.models import Company
-from apps.maintenance import services
+from apps.maintenance import documents, services
 from apps.maintenance.api.v1.serializers import (
     BulkAssignResultSerializer,
     BulkAssignSerializer,
@@ -96,9 +97,18 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
     def get_base_queryset(self) -> QuerySet[MaintenanceVisit]:
         return with_signature(
             MaintenanceVisit.objects.select_related(
-                "elevator", "contract", "technician"
+                "elevator__building__customer",
+                "contract",
+                "technician",
+                "company__neighborhood__district__province",
             ).prefetch_related("items")
         )
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"], url_path="form.pdf", url_name="form-pdf")
+    def form_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """The visit's A4 form, rendered on request. `503` where the renderer is missing."""
+        return documents.form_pdf_response(self.get_object())
 
     def perform_create(self, serializer: BaseSerializer[MaintenanceVisit]) -> None:
         elevator = serializer.validated_data["elevator"]

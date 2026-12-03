@@ -17,7 +17,9 @@ from typing import Any
 
 from django.conf import settings
 from django.db.models import Prefetch, Q, QuerySet
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, mixins, status
 from rest_framework.decorators import action
@@ -36,6 +38,7 @@ from apps.faults import services as fault_services
 from apps.faults.models import Fault
 from apps.inspections.models import Inspection, NonConformity
 from apps.inspections.services import with_open_correction
+from apps.maintenance import documents as visit_documents
 from apps.maintenance.models import MaintenanceVisit
 from apps.maintenance.signatures import with_signature
 from apps.portal import services
@@ -227,10 +230,18 @@ class PortalVisitViewSet(
 
     def get_base_queryset(self) -> QuerySet[MaintenanceVisit]:
         return with_signature(
-            MaintenanceVisit.objects.select_related("elevator", "technician").prefetch_related(
-                "items"
-            )
+            MaintenanceVisit.objects.select_related(
+                "elevator__building__customer",
+                "technician",
+                "company__neighborhood__district__province",
+            ).prefetch_related("items")
         )
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"], url_path="form.pdf", url_name="form-pdf")
+    def form_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """The A4 form of one of the customer's visits, as the office reads it."""
+        return visit_documents.form_pdf_response(self.get_object())
 
     def get_serializer(self, *args: Any, **kwargs: Any) -> Any:
         # The visit photos are a polymorphic relation that cannot be joined, so

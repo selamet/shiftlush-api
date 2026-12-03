@@ -711,6 +711,18 @@ carried as compatibility shims nobody will ever remove.
   the building's signature, not instead of it.
 - The portal's visit read gains `technician_signature` (a file, or null), and
   the portal may download it.
+- **`GET /maintenance-visits/{id}/form.pdf` and `GET /portal/visits/{id}/form.pdf`**
+  — the visit's A4 form as `application/pdf` (`Content-Disposition: inline;
+  filename="bakim-foyu-<registration number or id>-<date>.pdf"`), laid out like
+  the paper form: the firm's header from the company record, date, times, drive
+  type and serial number, every answer with its Evet / Hayır / İlg. yok mark,
+  risk notes, parts, notes and both signatures. Rendered on request from what
+  the visit recorded, so editing the firm's template never changes a past form.
+  The office route follows the visit read (a technician only gets visits they
+  can already see); the portal route is scoped to the contact's customer. Both
+  answer `404` for a visit outside that scope and `503 SERVICE_UNAVAILABLE`
+  where the renderer is not installed. The form carries the visit's notes, so
+  the portal reads them there although its JSON read leaves them out.
 
 - **`district_id` and `province_id` on every named address read** (`BuildingRead`,
   `ComplexRead`), so a client can fill a province and district picker from a
