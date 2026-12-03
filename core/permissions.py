@@ -114,6 +114,12 @@ MATRIX: dict[str, dict[str, set[str]]] = {
     # A visit is not a technician's to correct after the fact - see
     # resource_by_action on MaintenanceVisitViewSet, the same mechanism the
     # QR-label endpoint uses to split "print" from "edit the elevator".
+    # The firm's maintenance form (periods and items). Everyone who fills a
+    # visit reads it; only the owner and admin shape it.
+    "checklist_template": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+        WRITE: {Role.OWNER, Role.ADMIN},
+    },
     "maintenance_visit_edit": {
         READ: set(),
         WRITE: {Role.OWNER, Role.ADMIN},

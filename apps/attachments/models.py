@@ -27,9 +27,17 @@ class AttachmentCategory(models.TextChoices):
     LOGO = "logo", "Logo"
     #: The building's signature on a maintenance visit; one per visit.
     SIGNATURE = "signature", "Signature"
+    #: The technician's signature on a maintenance visit's form; one per visit.
+    TECHNICIAN_SIGNATURE = "technician_signature", "Technician signature"
     #: A customer's monthly maintenance report, kept as the PDF that was sent.
     MONTHLY_REPORT = "monthly_report", "Monthly report"
     OTHER = "other", "Other"
+
+
+#: The building's and the technician's signature images share their rules.
+SIGNATURE_CATEGORIES = frozenset(
+    {AttachmentCategory.SIGNATURE, AttachmentCategory.TECHNICIAN_SIGNATURE}
+)
 
 
 class StorageBackend(models.TextChoices):

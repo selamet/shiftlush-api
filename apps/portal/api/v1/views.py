@@ -17,7 +17,9 @@ from typing import Any
 
 from django.conf import settings
 from django.db.models import Prefetch, Q, QuerySet
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, mixins, status
 from rest_framework.decorators import action
@@ -28,7 +30,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet
 
 from apps.attachments.api.v1.serializers import DownloadUrlSerializer
-from apps.attachments.models import Attachment, AttachmentCategory, ObjectType
+from apps.attachments.models import SIGNATURE_CATEGORIES, Attachment, AttachmentCategory, ObjectType
 from apps.attachments.services import download_url
 from apps.customers.models import Customer, CustomerContact
 from apps.elevators.models import Elevator
@@ -36,6 +38,7 @@ from apps.faults import services as fault_services
 from apps.faults.models import Fault
 from apps.inspections.models import Inspection, NonConformity
 from apps.inspections.services import with_open_correction
+from apps.maintenance import documents as visit_documents
 from apps.maintenance.models import MaintenanceVisit
 from apps.maintenance.signatures import with_signature
 from apps.portal import services
@@ -227,10 +230,18 @@ class PortalVisitViewSet(
 
     def get_base_queryset(self) -> QuerySet[MaintenanceVisit]:
         return with_signature(
-            MaintenanceVisit.objects.select_related("elevator", "technician").prefetch_related(
-                "items"
-            )
+            MaintenanceVisit.objects.select_related(
+                "elevator__building__customer",
+                "technician",
+                "company__neighborhood__district__province",
+            ).prefetch_related("items")
         )
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"], url_path="form.pdf", url_name="form-pdf")
+    def form_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """The A4 form of one of the customer's visits, as the office reads it."""
+        return visit_documents.form_pdf_response(self.get_object())
 
     def get_serializer(self, *args: Any, **kwargs: Any) -> Any:
         # The visit photos are a polymorphic relation that cannot be joined, so
@@ -245,19 +256,23 @@ class PortalVisitViewSet(
             visits = [instance]
         files: defaultdict[Any, list[Attachment]] = defaultdict(list)
         signatures: dict[Any, Attachment] = {}
+        technician_signatures: dict[Any, Attachment] = {}
         if visits:
             for attachment in Attachment.objects.filter(
                 object_type=ObjectType.MAINTENANCE_VISIT,
-                category__in=[AttachmentCategory.PHOTO, AttachmentCategory.SIGNATURE],
+                category__in=[AttachmentCategory.PHOTO, *SIGNATURE_CATEGORIES],
                 object_id__in=[visit.pk for visit in visits],
             ).order_by("created_at", "id"):
                 if attachment.category == AttachmentCategory.SIGNATURE:
                     signatures[attachment.object_id] = attachment
+                elif attachment.category == AttachmentCategory.TECHNICIAN_SIGNATURE:
+                    technician_signatures[attachment.object_id] = attachment
                 else:
                     files[attachment.object_id].append(attachment)
         kwargs.setdefault("context", self.get_serializer_context())
         kwargs["context"]["files"] = files
         kwargs["context"]["signatures"] = signatures
+        kwargs["context"]["technician_signatures"] = technician_signatures
         if kwargs.get("many"):
             args = (visits, *args[1:])
         return super().get_serializer(*args, **kwargs)
@@ -370,8 +385,8 @@ def files_of_customer(customer_id: Any) -> Q:
     return (
         Q(
             object_type=ObjectType.MAINTENANCE_VISIT,
-            # The building's own signature is the building's to see.
-            category__in=[AttachmentCategory.PHOTO, AttachmentCategory.SIGNATURE],
+            # Both signatures on the form are the building's to see.
+            category__in=[AttachmentCategory.PHOTO, *SIGNATURE_CATEGORIES],
             object_id__in=visits.values("id"),
         )
         | Q(

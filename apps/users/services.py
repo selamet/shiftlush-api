@@ -20,6 +20,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.companies.models import Company
 from apps.ledger.services import create_default_cash_account
+from apps.maintenance.templates import seed_default_template
 from apps.users import lockout
 from apps.users.models import (
     Invitation,
@@ -137,6 +138,8 @@ def register_company(
         )
         # Every firm has a till from its first day (F0).
         create_default_cash_account(company)
+        # ...and the default maintenance form.
+        seed_default_template(company.id)
 
     # After the transaction, not inside it. A mail server that is briefly
     # unreachable must not roll back a firm's registration — the account exists

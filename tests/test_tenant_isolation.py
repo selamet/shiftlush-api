@@ -1160,6 +1160,11 @@ class TestEveryModelIsScoped:
             "ledger.PaymentOut",
             "ledger.Supplier",
             "ledger.Transfer",
+            # Not routed yet; their tenant boundary is tested in
+            # tests/test_checklist_template.py and the endpoints come with it.
+            "maintenance.ChecklistPeriod",
+            "maintenance.ChecklistTemplate",
+            "maintenance.ChecklistTemplateItem",
             "maintenance.MaintenanceVisit",
             "maintenance.MaintenanceVisitItem",
             # Over HTTP in the sweep above, and in tests/test_planned_visits.py.

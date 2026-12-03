@@ -135,6 +135,9 @@ class Site:
                 company=company,
                 visit=self.visit,
                 item=ChecklistItem.BRAKE_SYSTEM,
+                label="Fren sistemi",
+                section="Bakım",
+                order=1,
                 result=ChecklistResult.OK,
                 note="INTERNAL-ITEM-NOTE",
             )
@@ -443,8 +446,21 @@ class TestFieldExposure:
         visit = client.get(reverse("portal-visit-detail", args=[world["ours"].visit.pk])).data
         assert visit["technician_first_name"] == "Ali"
         assert visit["parts_replaced"] == "Kapi kilidi"
-        assert visit["items"] == [{"item": "brake_system", "result": "ok"}]
+        assert visit["items"] == [
+            {
+                "label": "Fren sistemi",
+                "section": "Bakım",
+                "order": 1,
+                "item": "brake_system",
+                "result": "ok",
+            }
+        ]
         assert [str(p["id"]) for p in visit["photos"]] == [str(world["ours"].photo.pk)]
+
+    def test_portal_visit_items_carry_labels(self, world):
+        client = portal_for(world["ours"].account)
+        visit = client.get(reverse("portal-visit-detail", args=[world["ours"].visit.pk])).data
+        assert visit["items"][0]["label"] == "Fren sistemi"
 
     def test_what_an_inspection_and_a_fault_show(self, world):
         client = portal_for(world["ours"].account)

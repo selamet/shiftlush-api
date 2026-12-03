@@ -69,7 +69,7 @@ the summary and "Sırada".
           <div class="block">
             <span class="block-title">{{ visit.date|tr_date }}</span> · {{ visit.technician_first_name }} · {{ visit.status|label:"visit_status" }}
             {% if visit.attention %}
-              <ul>{% for item, note in visit.attention %}<li>{{ item|label:"items" }}: Dikkat gerekiyor{% if note %} — {{ note }}{% endif %}</li>{% endfor %}</ul>
+              <ul>{% for item, note in visit.attention %}<li>{{ item }}: Hayır{% if note %} — {{ note }}{% endif %}</li>{% endfor %}</ul>
             {% endif %}
             {% if visit.parts %}<div>Değişen parçalar: {{ visit.parts }}</div>{% endif %}
             <div>

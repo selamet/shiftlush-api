@@ -68,8 +68,16 @@ class PortalVisitItemSerializer(serializers.ModelSerializer[MaintenanceVisitItem
         model = MaintenanceVisitItem
         # The result, not the technician's note on it: notes are written for
         # the office.
-        fields = ["item", "result"]
+        fields = ["label", "section", "order", "item", "result"]
         read_only_fields = fields
+        extra_kwargs = {
+            "item": {"help_text": "Deprecated: read `label`.", "allow_null": True},
+        }
+
+    def to_representation(self, instance: MaintenanceVisitItem) -> dict[str, Any]:
+        data: dict[str, Any] = super().to_representation(instance)
+        data["item"] = data["item"] or None
+        return data
 
 
 class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
@@ -81,6 +89,7 @@ class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
     # same name, the image beside the photos rather than among them.
     signature_state = serializers.SerializerMethodField()
     signature = serializers.SerializerMethodField()
+    technician_signature = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceVisit
@@ -100,6 +109,7 @@ class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
             "signed_at",
             "amended_after_signature",
             "signature",
+            "technician_signature",
         ]
         read_only_fields = fields
 
@@ -114,6 +124,11 @@ class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
     @extend_schema_field(PortalFileSerializer(allow_null=True))
     def get_signature(self, visit: MaintenanceVisit) -> dict[str, Any] | None:
         image = self.context.get("signatures", {}).get(visit.pk)
+        return None if image is None else cast(dict[str, Any], PortalFileSerializer(image).data)
+
+    @extend_schema_field(PortalFileSerializer(allow_null=True))
+    def get_technician_signature(self, visit: MaintenanceVisit) -> dict[str, Any] | None:
+        image = self.context.get("technician_signatures", {}).get(visit.pk)
         return None if image is None else cast(dict[str, Any], PortalFileSerializer(image).data)
 
 

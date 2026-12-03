@@ -27,6 +27,7 @@ from apps.users.models import Role, User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context, system_context
 from core.error_codes import ErrorCode
+from tests.visit_forms import monthly_form
 
 PASSWORD = "correct-horse-battery"
 
@@ -147,6 +148,7 @@ def test_a_visit_is_accepted_once_the_contract_is_active(firm):
         "visit_date": str(date.today()),
         "status": "completed",
         "signature_status": "not_present",
+        **monthly_form(elevator.company_id),
     }
 
     before = client_with_key("k-before").post(

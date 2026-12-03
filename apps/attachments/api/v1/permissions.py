@@ -27,7 +27,7 @@ from typing import Any
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
-from apps.attachments.models import AttachmentCategory, ObjectType
+from apps.attachments.models import SIGNATURE_CATEGORIES, AttachmentCategory, ObjectType
 from apps.attachments.services import peek_object_type_and_category
 from apps.faults.models import Fault
 from apps.maintenance.models import MaintenanceVisit
@@ -88,11 +88,11 @@ def _technician_may_photograph(
     user: Any, company_id: uuid.UUID, object_type: Any, object_id: Any, category: Any
 ) -> bool:
     check = _PHOTO_CARVE_OUT.get(object_type)
-    # The building's signature travels from the technician's phone like the
+    # Both signatures travel from the technician's phone like the
     # visit's photos do, and only for a visit (visit signature spec).
     allowed = {AttachmentCategory.PHOTO}
     if object_type == ObjectType.MAINTENANCE_VISIT:
-        allowed.add(AttachmentCategory.SIGNATURE)
+        allowed |= SIGNATURE_CATEGORIES
     if check is None or category not in allowed:
         return False
     return check(user, company_id, object_id)
