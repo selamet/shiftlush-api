@@ -1195,6 +1195,34 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/contracts/{id}/activate/:
+    post:
+      operationId: contracts_activate_create
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this contract.
+        required: true
+      tags:
+      - contracts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractRead'
+          description: ''
   /api/v1/contracts/{id}/elevators/:
     post:
       operationId: contracts_elevators_create
@@ -8576,6 +8604,10 @@ components:
           type: string
           format: date
           readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ContractStatus'
+          readOnly: true
         unit_price:
           type: string
           format: decimal
@@ -8586,6 +8618,7 @@ components:
       - end_date
       - id
       - scope
+      - status
       - unit_price
     CurrentUser:
       type: object
@@ -15527,6 +15560,7 @@ components:
       - IDEMPOTENCY_KEY_REQUIRED
       - IDEMPOTENCY_KEY_IN_FLIGHT
       - ELEVATOR_ALREADY_CONTRACTED
+      - CONTRACT_NOT_DRAFT
       - NO_ACTIVE_CONTRACT_FOR_ELEVATOR
       - CONTACT_NOT_OF_CUSTOMER
       - CONTACT_HAS_NO_EMAIL
@@ -15599,6 +15633,7 @@ components:
         * `IDEMPOTENCY_KEY_REQUIRED` - This request must carry an Idempotency-Key header
         * `IDEMPOTENCY_KEY_IN_FLIGHT` - A request with this Idempotency-Key is still being processed; retry later
         * `ELEVATOR_ALREADY_CONTRACTED` - Elevator is already covered by an open contract
+        * `CONTRACT_NOT_DRAFT` - Only a draft contract can be activated
         * `NO_ACTIVE_CONTRACT_FOR_ELEVATOR` - The named contract is not active or does not cover this elevator
         * `CONTACT_NOT_OF_CUSTOMER` - The contact does not belong to this customer
         * `CONTACT_HAS_NO_EMAIL` - The contact has no e-mail address to send a portal invitation to

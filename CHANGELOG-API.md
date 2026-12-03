@@ -770,6 +770,11 @@ carried as compatibility shims nobody will ever remove.
 
 ### Changed since the first draft
 
+- **A draft contract can be activated.** `POST /contracts/{id}/activate/`
+  (owner, admin, operations) moves a `draft` contract to `active` and returns
+  the contract; any other status is a 422 `CONTRACT_NOT_DRAFT`. Until now
+  nothing could make a contract active, so a visit could not be recorded
+  against it. `current_contract.status` is new on the elevator read.
 - **Breaking: the customer no longer carries an address of its own.**
   `CustomerWrite` no longer accepts `neighborhood`, `street`, `building_number`
   or `unit_number` (sending one is a 400, like any undeclared field), and

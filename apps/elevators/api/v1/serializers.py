@@ -6,6 +6,7 @@ from typing import Any
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.contracts.models import ContractStatus
 from apps.elevators.labels import MAX_LABELS
 from apps.elevators.models import (
     USER_SELECTABLE_STATUSES,
@@ -81,6 +82,7 @@ class CurrentContractSerializer(serializers.Serializer[Any]):
     contract_number = serializers.CharField(read_only=True)
     scope = serializers.CharField(read_only=True)
     end_date = serializers.DateField(read_only=True)
+    status = serializers.ChoiceField(choices=ContractStatus.choices, read_only=True)
     unit_price = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
 
@@ -125,6 +127,7 @@ class ElevatorDetailSerializer(OpenCorrectionMixin, serializers.ModelSerializer[
                 "contract_number": line.contract.contract_number,
                 "scope": line.contract.scope,
                 "end_date": line.contract.end_date,
+                "status": line.contract.status,
                 "unit_price": line.unit_price,
             }
         ).data

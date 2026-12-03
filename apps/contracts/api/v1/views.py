@@ -148,6 +148,12 @@ class ContractViewSet(TenantViewSet[Contract]):
         )
         return Response(self.get_serializer(contract).data)
 
+    @extend_schema(request=None, responses={200: ContractReadSerializer})
+    @action(detail=True, methods=["post"])
+    def activate(self, request: Request, pk: str | None = None) -> Response:
+        contract = services.activate(contract=self.get_object())
+        return Response(self.get_serializer(contract).data)
+
     @extend_schema(request=RenewSerializer, responses={201: ContractReadSerializer})
     @action(detail=True, methods=["post"])
     def renew(self, request: Request, pk: str | None = None) -> Response:

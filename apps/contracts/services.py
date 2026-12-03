@@ -128,6 +128,19 @@ def terminate(*, contract: Contract, terminated_at: date, reason: str) -> Contra
     return contract
 
 
+def activate(*, contract: Contract) -> Contract:
+    """Move a draft contract to active.
+
+    Contracts are created as drafts and a visit can only be recorded against an
+    active one, so without this a firm that never leaves draft cannot work.
+    """
+    if contract.status != ContractStatus.DRAFT:
+        raise BusinessRuleError(ErrorCode.CONTRACT_NOT_DRAFT)
+    contract.status = ContractStatus.ACTIVE
+    contract.save(update_fields=["status", "updated_at"])
+    return contract
+
+
 @transaction.atomic
 def renew(
     *,
