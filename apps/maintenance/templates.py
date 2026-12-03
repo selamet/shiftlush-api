@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+from calendar import monthrange
+from datetime import date
 from uuid import UUID
 
 from django.db import transaction
 from django.db.models import QuerySet
 
+from apps.elevators.models import Elevator
 from apps.maintenance.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
-from apps.maintenance.models import ChecklistPeriod, ChecklistTemplate, ChecklistTemplateItem
+from apps.maintenance.models import (
+    ChecklistPeriod,
+    ChecklistTemplate,
+    ChecklistTemplateItem,
+    MaintenanceVisit,
+    VisitStatus,
+)
 
 
 def cumulative_items(period: ChecklistPeriod) -> QuerySet[ChecklistTemplateItem]:
@@ -58,3 +67,46 @@ def seed_default_template(company_id: UUID) -> ChecklistTemplate:
                 for position, label in enumerate(labels, start=1)
             )
         return template
+
+
+def live_periods(template: ChecklistTemplate) -> QuerySet[ChecklistPeriod]:
+    """The template's periods a visit may be filled from, shortest first."""
+    return ChecklistPeriod.objects.filter(
+        template=template, archived_at__isnull=True, is_deleted=False
+    ).order_by("months", "id")
+
+
+def _months_before(day: date, months: int) -> date:
+    index = day.year * 12 + (day.month - 1) - months
+    year, month = divmod(index, 12)
+    return date(year, month + 1, min(day.day, monthrange(year, month + 1)[1]))
+
+
+def suggest_period(
+    elevator: Elevator, template: ChecklistTemplate, today: date
+) -> tuple[ChecklistPeriod, bool]:
+    """The period this lift's next visit most likely is, and whether it has a history.
+
+    The longest live period P that no recent completed visit covers: a visit
+    covers P when its own period is at least as long and it happened within the
+    last P.months months (a recent yearly visit did the half-yearly work too).
+    A lift with no completed periodic visit at all gets the shortest period and
+    `False`: nothing says it is due for more.
+    """
+    periods = list(live_periods(template))
+    if not periods:
+        raise ValueError("The template has no live period.")
+    done = list(
+        MaintenanceVisit.objects.filter(
+            elevator=elevator,
+            status=VisitStatus.COMPLETED,
+            checklist_period__isnull=False,
+        ).values_list("visit_date", "checklist_period__months")
+    )
+    if not done:
+        return periods[0], False
+    for period in reversed(periods):
+        since = _months_before(today, period.months)
+        if not any(months >= period.months and day > since for day, months in done):
+            return period, True
+    return periods[0], True

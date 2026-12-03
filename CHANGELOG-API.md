@@ -685,6 +685,27 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **The firm's maintenance form and every answer by its label** (GH-169).
+  - `GET /maintenance/checklist-template/` returns the firm's template (`id`,
+    `name`, `loaded_at`, `periods[]` with `id`, `name`, `months`, `items[]` with
+    `id`, `label`, `order`): live periods and items only, in form order. A firm
+    without one is given the default form rather than a 404. With
+    `?elevator=<id>` it also carries `suggested_period` (a period id) and
+    `periodic_history` (false when the lift has no completed periodic visit,
+    so the suggestion is only the shortest period). Owner, admin, operations
+    and technician read it; accounting gets 403.
+  - A visit read item is now `{id, template_item, label, section, order, item,
+    result, note}`; the portal's is `{label, section, order, item, result}`.
+    **`item` is deprecated and nullable**: it is `null` for answers to the
+    firm's own form. Read `label`. It is removed after one release.
+  - A visit read gains `checklist_period`, `period_name`, `started_at`,
+    `finished_at`, `risk_notes`, `drive_type`, `serial_number`,
+    `technician_signature_status` and `technician_signature_state`
+    (`signed`, `pending` or `none`).
+  - The monthly report's attention lines print the question's label followed by
+    `: Hayır`.
+- `AttachmentCategory` grew `technician_signature`.
+
 - **`district_id` and `province_id` on every named address read** (`BuildingRead`,
   `ComplexRead`), so a client can fill a province and district picker from a
   record. Both are null when the record has no neighbourhood.

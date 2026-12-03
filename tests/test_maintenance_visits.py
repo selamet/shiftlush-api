@@ -510,3 +510,98 @@ class TestMaintenanceVisitAPI:
         )
         assert checklist_response.status_code == 200, checklist_response.data
         assert len(checklist_response.data["items"]) == 1
+
+
+class TestVisitReadsByLabel:
+    def _visit(self, visit_fixture, **fields):
+        company, owner, elevator, contract = visit_fixture
+        with company_context(company.id):
+            return MaintenanceVisit.objects.create(
+                company=company,
+                elevator=elevator,
+                contract=contract,
+                technician=owner,
+                visit_date=date.today(),
+                status=VisitStatus.COMPLETED,
+                **fields,
+            )
+
+    def test_legacy_visit_reads_with_labels(self, visit_fixture):
+        company, owner, *_ = visit_fixture
+        visit = self._visit(visit_fixture)
+        with company_context(company.id):
+            MaintenanceVisitItem.objects.create(
+                company=company,
+                visit=visit,
+                item=ChecklistItem.BRAKE_SYSTEM,
+                label="Fren sistemi",
+                section="Bakım",
+                order=1,
+                result=ChecklistResult.OK,
+            )
+        body = api_for(owner).get(reverse("maintenance-visit-detail", args=[visit.id])).data
+        first = body["items"][0]
+        assert first["label"] == "Fren sistemi"
+        assert first["section"] == "Bakım"
+        assert first["item"] == "brake_system"
+        assert first["template_item"] is None
+        assert body["technician_signature_state"] == "none"
+        assert body["checklist_period"] is None
+
+    def test_a_template_answer_reads_with_a_null_item(self, visit_fixture):
+        from apps.maintenance.models import ChecklistTemplateItem
+
+        company, owner, *_ = visit_fixture
+        visit = self._visit(visit_fixture, period_name="Aylık", risk_notes="Loose cable")
+        with company_context(company.id):
+            template_item = ChecklistTemplateItem.objects.first()
+            assert template_item is not None
+            MaintenanceVisitItem.objects.create(
+                company=company,
+                visit=visit,
+                template_item=template_item,
+                label=template_item.label,
+                result=ChecklistResult.OK,
+            )
+        body = api_for(owner).get(reverse("maintenance-visit-detail", args=[visit.id])).data
+        assert body["items"][0]["item"] is None
+        assert body["items"][0]["template_item"] == template_item.id
+        assert body["items"][0]["label"] == template_item.label
+        assert (body["period_name"], body["risk_notes"]) == ("Aylık", "Loose cable")
+
+    def test_technician_signature_state(self, visit_fixture):
+        from apps.attachments.models import Attachment, AttachmentCategory, ObjectType
+        from apps.maintenance.signatures import technician_signature_state
+
+        company, owner, *_ = visit_fixture
+        visit = self._visit(visit_fixture, technician_signature_status="signed")
+        assert technician_signature_state(visit) == "pending"
+        with company_context(company.id):
+            Attachment.objects.create(
+                company=company,
+                object_type=ObjectType.MAINTENANCE_VISIT,
+                object_id=visit.id,
+                category=AttachmentCategory.TECHNICIAN_SIGNATURE,
+                original_filename="t.png",
+                mime_type="image/png",
+                size_bytes=10,
+                storage_key="k",
+            )
+        body = api_for(owner).get(reverse("maintenance-visit-detail", args=[visit.id])).data
+        assert body["technician_signature_state"] == "signed"
+        assert body["technician_signature_status"] == "signed"
+
+    def test_the_list_costs_the_same_for_one_visit_and_for_several(self, visit_fixture):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        company, owner, *_ = visit_fixture
+        client = api_for(owner)
+        self._visit(visit_fixture)
+        with CaptureQueriesContext(connection) as one:
+            assert client.get(reverse("maintenance-visit-list")).status_code == 200
+        for _ in range(3):
+            self._visit(visit_fixture, technician_signature_status="signed")
+        with CaptureQueriesContext(connection) as four:
+            assert client.get(reverse("maintenance-visit-list")).status_code == 200
+        assert len(four) == len(one)

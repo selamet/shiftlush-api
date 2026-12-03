@@ -68,8 +68,16 @@ class PortalVisitItemSerializer(serializers.ModelSerializer[MaintenanceVisitItem
         model = MaintenanceVisitItem
         # The result, not the technician's note on it: notes are written for
         # the office.
-        fields = ["item", "result"]
+        fields = ["label", "section", "order", "item", "result"]
         read_only_fields = fields
+        extra_kwargs = {
+            "item": {"help_text": "Deprecated: read `label`.", "allow_null": True},
+        }
+
+    def to_representation(self, instance: MaintenanceVisitItem) -> dict[str, Any]:
+        data: dict[str, Any] = super().to_representation(instance)
+        data["item"] = data["item"] or None
+        return data
 
 
 class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):

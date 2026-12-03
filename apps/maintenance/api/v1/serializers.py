@@ -21,6 +21,7 @@ from apps.maintenance.signatures import (
     SignatureState,
     check_signature_fields,
     signature_state,
+    technician_signature_state,
 )
 from apps.users.models import Role, User
 from core.error_codes import ErrorCode
@@ -48,8 +49,20 @@ class StrictMixin:
 class MaintenanceVisitItemSerializer(serializers.ModelSerializer[MaintenanceVisitItem]):
     class Meta:
         model = MaintenanceVisitItem
-        fields = ["id", "item", "result", "note"]
+        fields = ["id", "template_item", "label", "section", "order", "item", "result", "note"]
         read_only_fields = ["id"]
+        extra_kwargs = {
+            "item": {
+                "help_text": "Deprecated: the legacy fixed-list key, null for answers to the "
+                "firm's own form. Read `label`.",
+                "allow_null": True,
+            }
+        }
+
+    def to_representation(self, instance: MaintenanceVisitItem) -> dict[str, Any]:
+        data: dict[str, Any] = super().to_representation(instance)
+        data["item"] = data["item"] or None
+        return data
 
 
 class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisit]):
@@ -59,6 +72,9 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
     signature_state = serializers.SerializerMethodField(
         help_text="signed, pending (signed, image not arrived yet), not_present, declined, "
         "or none (recorded before signatures existed)."
+    )
+    technician_signature_state = serializers.SerializerMethodField(
+        help_text="signed, pending (marked signed, image not arrived yet) or none."
     )
 
     class Meta:
@@ -82,6 +98,15 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
             "signed_at",
             "amended_after_signature",
             "signature_state",
+            "checklist_period",
+            "period_name",
+            "started_at",
+            "finished_at",
+            "risk_notes",
+            "drive_type",
+            "serial_number",
+            "technician_signature_status",
+            "technician_signature_state",
             "created_at",
             "updated_at",
         ]
@@ -90,6 +115,10 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
     @extend_schema_field(serializers.ChoiceField(choices=SignatureState.ALL))
     def get_signature_state(self, visit: MaintenanceVisit) -> str:
         return signature_state(visit)
+
+    @extend_schema_field(serializers.ChoiceField(choices=["signed", "pending", "none"]))
+    def get_technician_signature_state(self, visit: MaintenanceVisit) -> str:
+        return technician_signature_state(visit)
 
     def get_technician_name(self, visit: MaintenanceVisit) -> str:
         user = visit.technician

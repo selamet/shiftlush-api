@@ -153,9 +153,36 @@ def _signature_images() -> QuerySet[Attachment]:
     )
 
 
+def _technician_signature_images() -> QuerySet[Attachment]:
+    return Attachment.unscoped.filter(
+        object_type=ObjectType.MAINTENANCE_VISIT,
+        object_id=OuterRef("pk"),
+        category=AttachmentCategory.TECHNICIAN_SIGNATURE,
+        is_deleted=False,
+    )
+
+
 def with_signature(queryset: QuerySet[MaintenanceVisit]) -> QuerySet[MaintenanceVisit]:
-    """Annotate whether each visit's signature image has arrived, in the list's query."""
-    return queryset.annotate(has_signature_image=Exists(_signature_images()))
+    """Annotate whether each visit's signature images have arrived, in the list's query."""
+    return queryset.annotate(
+        has_signature_image=Exists(_signature_images()),
+        has_technician_signature_image=Exists(_technician_signature_images()),
+    )
+
+
+def technician_signature_state(visit: MaintenanceVisit) -> str:
+    """The technician's signature on the form: signed, pending (image not arrived) or none."""
+    if visit.technician_signature_status != "signed":
+        return "none"
+    has_image = getattr(visit, "has_technician_signature_image", None)
+    if has_image is None:
+        has_image = Attachment.unscoped.filter(
+            object_type=ObjectType.MAINTENANCE_VISIT,
+            object_id=visit.pk,
+            category=AttachmentCategory.TECHNICIAN_SIGNATURE,
+            is_deleted=False,
+        ).exists()
+    return "signed" if has_image else "pending"
 
 
 def signature_state(visit: MaintenanceVisit) -> str:

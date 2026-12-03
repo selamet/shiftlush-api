@@ -472,6 +472,7 @@ class TestContent:
                 company=month.company,
                 visit=visit,
                 item=ChecklistItem.BRAKE_SYSTEM,
+                label="Fren sistemi",
                 result=ChecklistResult.ATTENTION_NEEDED,
                 note="Worn pads",
             )
@@ -492,7 +493,7 @@ class TestContent:
         assert line.date == date(2026, 10, 8)
         assert line.technician_first_name == "Ali"
         assert line.status == "completed"
-        assert line.attention == [("brake_system", "Worn pads")]
+        assert line.attention == [("Fren sistemi", "Worn pads")]
         assert line.parts == "Door roller"
         assert line.signature_state == "signed"
         assert (line.signer_name, line.signer_role) == ("Veli Yilmaz", "manager")
@@ -501,6 +502,24 @@ class TestContent:
         assert line.signature_attachment_id == str(image.id)
         assert report.summary.visits_by_status["completed"] == 1
         assert report.summary.signatures == {"signed": 1, "not_present": 0, "declined": 0}
+
+    def test_attention_line_of_a_template_answer_carries_its_label(self, month):
+        from apps.maintenance.models import ChecklistTemplateItem
+
+        with company_context(month.company.id):
+            visit = month.visit(month.l1, date(2026, 10, 8))
+            template_item = ChecklistTemplateItem.objects.first()
+            assert template_item is not None
+            MaintenanceVisitItem.objects.create(
+                company=month.company,
+                visit=visit,
+                template_item=template_item,
+                label=template_item.label,
+                result=ChecklistResult.ATTENTION_NEEDED,
+                note="Loose",
+            )
+        line = {s.name: s for s in month.report().lifts}["L1"].visits[0]
+        assert line.attention == [(template_item.label, "Loose")]
 
     def test_a_missed_visit_says_when_the_last_was(self, month):
         with company_context(month.company.id):
@@ -768,7 +787,7 @@ def make_data(**changes: Any) -> ReportData:
         date=date(2026, 10, 9),
         technician_first_name="Ali",
         status="completed",
-        attention=[("brake_system", "Pad worn")],
+        attention=[("Fren sistemi", "Pad worn")],
         parts="Belt",
         signature_state="signed",
         signer_name="Ayşe Kaya",
@@ -885,6 +904,26 @@ class TestDocument:
         html = build_html(make_data(), images={})
         assert "Ayşe Kaya" in html
         assert "<img" not in html
+
+    def test_report_attention_line_prints_the_label(self):
+        legacy = VisitLine(
+            date=date(2026, 10, 9),
+            technician_first_name="Ali",
+            status="completed",
+            attention=[("Fren sistemi", "Pad worn"), ("Kabin içi stop butonu", "")],
+            parts="",
+            signature_state="none",
+            signer_name="",
+            signer_role="",
+            signed_at=None,
+            amended=False,
+            signature_attachment_id=None,
+        )
+        lift = LiftSection(name="Lift A", building="B", registration="R", visits=[legacy])
+        html = build_html(make_data(lifts=[lift]), images={})
+        assert "Fren sistemi: Hayır — Pad worn" in html
+        assert "Kabin içi stop butonu: Hayır<" in html
+        assert "Dikkat gerekiyor" not in html
 
     def test_html_escapes_record_text(self):
         fault = FaultLine(

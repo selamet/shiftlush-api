@@ -28,6 +28,7 @@ paths:
           - photo
           - signature
           - signed_contract
+          - technician_signature
         description: |-
           * `photo` - Photo
           * `ce_certificate` - CE certificate
@@ -37,6 +38,7 @@ paths:
           * `inspection_report` - Inspection report
           * `logo` - Logo
           * `signature` - Signature
+          * `technician_signature` - Technician signature
           * `monthly_report` - Monthly report
           * `other` - Other
       - in: query
@@ -5646,6 +5648,29 @@ paths:
                 items:
                   $ref: '#/components/schemas/TechnicianOption'
           description: ''
+  /api/v1/maintenance/checklist-template/:
+    get:
+      operationId: maintenance_checklist_template_retrieve
+      description: 'The firm''s one maintenance form: live periods, live items, in
+        form order.'
+      parameters:
+      - in: query
+        name: elevator
+        schema:
+          type: string
+          format: uuid
+        description: Also suggest the period for this lift's next visit.
+      tags:
+      - maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistTemplate'
+          description: ''
   /api/v1/neighborhoods/:
     get:
       operationId: neighborhoods_list
@@ -7386,6 +7411,7 @@ components:
       - inspection_report
       - logo
       - signature
+      - technician_signature
       - monthly_report
       - other
       type: string
@@ -7398,6 +7424,7 @@ components:
         * `inspection_report` - Inspection report
         * `logo` - Logo
         * `signature` - Signature
+        * `technician_signature` - Technician signature
         * `monthly_report` - Monthly report
         * `other` - Other
     AttachmentConfirmRequest:
@@ -7895,6 +7922,37 @@ components:
       description: |-
         * `in` - In
         * `out` - Out
+    ChecklistTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        loaded_at:
+          type: string
+          format: date-time
+          description: 'The server''s clock when this was read: the moment the form
+            a visit is filled from was current.'
+        periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplatePeriod'
+        suggested_period:
+          type: string
+          format: uuid
+          description: 'With ?elevator: the period this lift''s next visit most likely
+            is.'
+        periodic_history:
+          type: boolean
+          description: 'With ?elevator: false when the lift has no completed periodic
+            visit, so the suggestion is only the shortest period.'
+      required:
+      - id
+      - loaded_at
+      - name
+      - periods
     CollectionApplication:
       type: object
       properties:
@@ -11054,10 +11112,46 @@ components:
           type: string
           format: uuid
           readOnly: true
+        template_item:
+          type: string
+          format: uuid
+          nullable: true
+        label:
+          type: string
+          maxLength: 200
+        section:
+          type: string
+          maxLength: 60
+        order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         item:
+          nullable: true
+          description: |-
+            Deprecated: the legacy fixed-list key, null for answers to the firm's own form. Read `label`.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
           oneOf:
           - $ref: '#/components/schemas/MaintenanceChecklistItem'
           - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         result:
           $ref: '#/components/schemas/MaintenanceChecklistResult'
         note:
@@ -11068,10 +11162,46 @@ components:
     MaintenanceVisitItemRequest:
       type: object
       properties:
+        template_item:
+          type: string
+          format: uuid
+          nullable: true
+        label:
+          type: string
+          maxLength: 200
+        section:
+          type: string
+          maxLength: 60
+        order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         item:
+          nullable: true
+          description: |-
+            Deprecated: the legacy fixed-list key, null for answers to the firm's own form. Read `label`.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
           oneOf:
           - $ref: '#/components/schemas/MaintenanceChecklistItem'
           - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         result:
           $ref: '#/components/schemas/MaintenanceChecklistResult'
         note:
@@ -11150,6 +11280,43 @@ components:
           description: signed, pending (signed, image not arrived yet), not_present,
             declined, or none (recorded before signatures existed).
           readOnly: true
+        checklist_period:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        period_name:
+          type: string
+          readOnly: true
+        started_at:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        risk_notes:
+          type: string
+          readOnly: true
+        drive_type:
+          allOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          readOnly: true
+        serial_number:
+          type: string
+          readOnly: true
+        technician_signature_status:
+          allOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
+          readOnly: true
+        technician_signature_state:
+          allOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStateEnum'
+          description: signed, pending (marked signed, image not arrived yet) or none.
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -11160,22 +11327,31 @@ components:
           readOnly: true
       required:
       - amended_after_signature
+      - checklist_period
       - contract
       - created_at
+      - drive_type
       - elevator
       - elevator_name
+      - finished_at
       - id
       - items
       - parts_replaced
+      - period_name
+      - risk_notes
+      - serial_number
       - signature_state
       - signature_status
       - signed_at
       - signer_name
       - signer_role
+      - started_at
       - status
       - status_note
       - technician
       - technician_name
+      - technician_signature_state
+      - technician_signature_status
       - updated_at
       - visit_date
       - work_notes
@@ -14409,17 +14585,50 @@ components:
     PortalVisitItem:
       type: object
       properties:
-        item:
-          allOf:
-          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+        label:
+          type: string
           readOnly: true
+        section:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          readOnly: true
+        item:
+          readOnly: true
+          nullable: true
+          description: |-
+            Deprecated: read `label`.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
+          oneOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          - $ref: '#/components/schemas/NullEnum'
         result:
           allOf:
           - $ref: '#/components/schemas/MaintenanceChecklistResult'
           readOnly: true
       required:
       - item
+      - label
+      - order
       - result
+      - section
     PricingTypeEnum:
       enum:
       - per_elevator
@@ -15147,6 +15356,41 @@ components:
       - technician
       - technician_name
       - total
+    TechnicianSignatureStateEnum:
+      enum:
+      - signed
+      - pending
+      - none
+      type: string
+    TechnicianSignatureStatusEnum:
+      enum:
+      - signed
+      type: string
+      description: '* `signed` - Signed'
+    TemplatePeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        months:
+          type: integer
+          readOnly: true
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
+      required:
+      - id
+      - items
+      - months
+      - name
     TerminateRequest:
       type: object
       properties:
