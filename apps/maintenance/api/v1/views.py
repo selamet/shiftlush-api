@@ -32,6 +32,7 @@ from apps.maintenance.api.v1.serializers import (
     RouteSerializer,
     SetChecklistSerializer,
     TechnicianOptionSerializer,
+    check_correction_answers,
 )
 from apps.maintenance.models import (
     MaintenanceVisit,
@@ -206,7 +207,10 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
 
     @action(detail=True, methods=["post"], url_path="set-checklist")
     def set_checklist(self, request: Request, pk: str | None = None) -> Response:
-        """Replace this visit's checklist rows with exactly what is sent.
+        """Correct this visit's checklist.
+
+        A legacy visit's rows are replaced with exactly what is sent; a visit
+        recorded on the firm's form has the answers named updated in place.
 
         A second call, matching how Contract's elevators are managed via
         add-elevators rather than nested inside the contract payload - see
@@ -216,6 +220,7 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
         visit = self.get_object()
         form = SetChecklistSerializer(data=request.data)
         form.is_valid(raise_exception=True)
+        check_correction_answers(visit, form.validated_data["items"])
         services.set_checklist(visit=visit, items=form.validated_data["items"])
         visit.updated_by = authenticated_user(request)
         # A new checklist is an edit like any other: the building signed for

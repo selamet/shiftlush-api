@@ -9,7 +9,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.maintenance.models import MaintenanceVisit, VisitStatus
+from apps.maintenance.models import MaintenanceVisit, MaintenanceVisitItem, VisitStatus
 from apps.users.models import User
 from core.context import company_context
 from tests import test_maintenance_attachments, test_maintenance_visits, test_portal
@@ -380,12 +380,22 @@ class TestReviewFixes:
         )
         assert response.status_code == 200, response.data
 
-    def test_a_new_checklist_on_a_signed_visit_is_marked(self, visit_fixture):
+    def test_a_corrected_checklist_on_a_signed_visit_is_marked(self, visit_fixture):
         _, owner, elevator, contract = visit_fixture
         visit = stored(post(owner, body(elevator, contract, owner, **SIGNED)))
+        row = MaintenanceVisitItem.unscoped.filter(visit=visit).first()
+        assert row is not None
         response = api_for(owner).post(
             reverse("maintenance-visit-set-checklist", args=[visit.id]),
-            {"items": [{"item": "brake_system", "result": "attention_needed", "note": "x"}]},
+            {
+                "items": [
+                    {
+                        "template_item": str(row.template_item_id),
+                        "result": "attention_needed",
+                        "note": "x",
+                    }
+                ]
+            },
             format="json",
         )
         assert response.status_code == 200, response.data

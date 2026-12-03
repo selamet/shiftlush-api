@@ -820,8 +820,17 @@ carried as compatibility shims nobody will ever remove.
     office records for a technician does not.
   - The lift's `drive_type` and `serial_number` are filled from the visit when
     the lift has none; a value the lift already has is never overwritten.
-  - `PATCH` still corrects legacy visits with `item`; it refuses `item` on a
-    visit with a period and does not yet change answers to the firm's form.
+  - Correcting a recorded visit (`PATCH` or `POST .../set-checklist/`): a
+    visit with a period takes `{template_item, result, note}` answers and
+    updates those rows in place; the copied label, section and order never
+    change, and answers to items archived since can still be corrected. An
+    item the visit has no answer for is `400 CHECKLIST_ITEM_NOT_IN_PERIOD`.
+    `item` is refused on a visit with a period (`400 legacy_item`) and
+    `template_item` on a legacy visit; legacy visits are still corrected with
+    `item` and replaced as a set. `checklist_period` and `template_loaded_at`
+    in a `PATCH` are `400 read_only`; a wrong period is fixed by deleting the
+    visit and recording it again. `set-checklist` now takes the same answers
+    as the visit (`template_item` or `item`).
   - Made in place because v1 is not frozen; the web form moves to the
     template in the same release.
 

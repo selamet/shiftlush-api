@@ -147,19 +147,6 @@ class TechnicianOptionSerializer(serializers.Serializer[Any]):
     name = serializers.CharField()
 
 
-class SetChecklistItemSerializer(serializers.Serializer[Any]):
-    item = serializers.ChoiceField(choices=ChecklistItem.choices)
-    result = serializers.ChoiceField(choices=ChecklistResult.choices)
-    note = serializers.CharField(required=False, allow_blank=True, default="")
-
-
-class SetChecklistSerializer(serializers.Serializer[Any]):
-    items = SetChecklistItemSerializer(many=True)
-
-    def validate_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return _each_item_once(items)
-
-
 def _legacy_item_refused() -> serializers.ValidationError:
     return serializers.ValidationError(
         {"items": serializers.ErrorDetail("Use template_item.", code="legacy_item")}
@@ -226,6 +213,19 @@ class FormAnswerSerializer(serializers.Serializer[Any]):
                 serializers.ErrorDetail("Send template_item or item, not both.", code="invalid")
             )
         return attrs
+
+
+class SetChecklistSerializer(serializers.Serializer[Any]):
+    items = FormAnswerSerializer(many=True)
+
+    def validate_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return _each_item_once(_resolve_template_items(items))
+
+
+def check_correction_answers(visit: MaintenanceVisit, answers: list[dict[str, Any]]) -> None:
+    """The enum `item` corrects a legacy visit only; a visit with a period has item ids."""
+    if visit.checklist_period_id is not None and any("item" in a for a in answers):
+        raise _legacy_item_refused()
 
 
 class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[MaintenanceVisit]):
@@ -341,7 +341,6 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
     def update(
         self, instance: MaintenanceVisit, validated_data: dict[str, Any]
     ) -> MaintenanceVisit:
-        validated_data.pop("template_loaded_at", None)
         items = validated_data.pop("items", None)
         # The building signed for what the visit said then; any later edit is
         # marked, for good, wherever the signature is shown.
@@ -424,21 +423,19 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
             raise _required("technician_signature_status")
 
     def _check_correction(self, visit: MaintenanceVisit, attrs: dict[str, Any]) -> None:
-        """An edit corrects legacy answers only; form answers are left alone for now."""
+        """An edit amends answers in place; the period it was recorded on is fixed."""
+        for name in ("checklist_period", "template_loaded_at"):
+            if name in self.initial_data:
+                raise serializers.ValidationError(
+                    {
+                        name: serializers.ErrorDetail(
+                            "Set when the visit is recorded.", code="read_only"
+                        )
+                    }
+                )
         answers = attrs.get("items")
-        if answers is None:
-            return
-        if visit.checklist_period_id is not None and any("item" in a for a in answers):
-            raise _legacy_item_refused()
-        if any("template_item" in answer for answer in answers):
-            raise serializers.ValidationError(
-                {
-                    "items": serializers.ErrorDetail(
-                        "Answers to the firm's form cannot be changed here.",
-                        code="not_supported",
-                    )
-                }
-            )
+        if answers is not None:
+            check_correction_answers(visit, answers)
 
 
 def _required(field: str) -> serializers.ValidationError:

@@ -18,10 +18,10 @@ from __future__ import annotations
 import calendar
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import NotRequired, TypedDict
+from typing import NotRequired, TypedDict, cast
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -121,15 +121,23 @@ def refresh_planned_due_dates(elevator: Elevator, *, today: date | None = None) 
 
 @transaction.atomic
 def set_checklist(
-    *, visit: MaintenanceVisit, items: list[ChecklistEntry]
+    *, visit: MaintenanceVisit, items: Sequence[ChecklistEntry | FormAnswer]
 ) -> list[MaintenanceVisitItem]:
-    """Replace the visit's checklist rows with exactly this set.
+    """Correct the visit's checklist: replace a legacy visit's rows, amend a form's.
 
-    Closing the old rows and opening new ones, the same shape
-    apps.contracts.services already uses for renew()/terminate() - not an
-    in-place update, so a soft-deleted row still tells the truth about what
-    it originally said.
+    A visit recorded on the firm's form is amended in place
+    (`update_form_answers`). A legacy visit (no period) keeps the rows closed
+    and reopened, the same shape apps.contracts.services already uses for
+    renew()/terminate() - not an in-place update, so a soft-deleted row still
+    tells the truth about what it originally said.
     """
+    if visit.checklist_period_id is not None:
+        update_form_answers(visit=visit, answers=cast("list[FormAnswer]", list(items)))
+        return list(visit.items.all())
+    if any("template_item" in entry for entry in items):
+        # A legacy visit has no form its answers could belong to.
+        raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+    entries = cast("list[ChecklistEntry]", list(items))
     visit.items.all().delete()
     return [
         MaintenanceVisitItem.objects.create(
@@ -142,8 +150,34 @@ def set_checklist(
             result=entry["result"],
             note=entry.get("note") or "",
         )
-        for entry in items
+        for entry in entries
     ]
+
+
+@transaction.atomic
+def update_form_answers(*, visit: MaintenanceVisit, answers: list[FormAnswer]) -> None:
+    """Correct the answers of a visit recorded on the firm's form, in place.
+
+    Spec 2026-12-03-maintenance-form-templates-design, decision 2 after the
+    builder check. Each answer names an item the visit already has a row for
+    (`CHECKLIST_ITEM_NOT_IN_PERIOD` otherwise, which also covers an item added
+    to the form since). Only `result` and `note` change; the copied label,
+    section and order stay as recorded, and an item archived since can still be
+    corrected. Rows are never removed, so a completed visit stays complete.
+    Each changed row is saved on its own so it is audited like any edit;
+    corrections are rare and small.
+    """
+    rows = {row.template_item_id: row for row in visit.items.filter(template_item__isnull=False)}
+    if any(answer["template_item"].pk not in rows for answer in answers):
+        raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+    for answer in answers:
+        row = rows[answer["template_item"].pk]
+        note = answer.get("note") or ""
+        if (row.result, row.note) == (answer["result"], note):
+            continue
+        row.result = answer["result"]
+        row.note = note
+        row.save(update_fields=["result", "note", "updated_at"])
 
 
 def _form_as_loaded(period: ChecklistPeriod, loaded_at: datetime) -> list[ChecklistTemplateItem]:

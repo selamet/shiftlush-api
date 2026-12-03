@@ -400,10 +400,18 @@ class TestMaintenanceVisitAPI:
 
         checklist_response = api_for(owner).post(
             reverse("maintenance-visit-set-checklist", args=[visit_id]),
-            {"items": [{"item": ChecklistItem.BRAKE_SYSTEM, "result": ChecklistResult.OK}]},
+            {
+                "items": [
+                    {
+                        "template_item": response.data["items"][0]["template_item"],
+                        "result": ChecklistResult.ATTENTION_NEEDED,
+                    }
+                ]
+            },
+            format="json",
         )
         assert checklist_response.status_code == 200, checklist_response.data
-        assert len(checklist_response.data["items"]) == 1
+        assert len(checklist_response.data["items"]) == len(response.data["items"])
 
         with company_context(company.id):
             elevator.refresh_from_db()
@@ -513,10 +521,18 @@ class TestMaintenanceVisitAPI:
 
         checklist_response = api_for(technician).post(
             reverse("maintenance-visit-set-checklist", args=[visit_id]),
-            {"items": [{"item": ChecklistItem.BRAKE_SYSTEM, "result": ChecklistResult.OK}]},
+            {
+                "items": [
+                    {
+                        "template_item": response.data["items"][0]["template_item"],
+                        "result": ChecklistResult.ATTENTION_NEEDED,
+                    }
+                ]
+            },
+            format="json",
         )
         assert checklist_response.status_code == 200, checklist_response.data
-        assert len(checklist_response.data["items"]) == 1
+        assert len(checklist_response.data["items"]) == len(response.data["items"])
 
 
 class TestVisitReadsByLabel:

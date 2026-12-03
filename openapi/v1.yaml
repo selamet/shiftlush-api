@@ -5539,7 +5539,10 @@ paths:
     post:
       operationId: maintenance_visits_set_checklist_create
       description: |-
-        Replace this visit's checklist rows with exactly what is sent.
+        Correct this visit's checklist.
+
+        A legacy visit's rows are replaced with exactly what is sent; a visit
+        recorded on the firm's form has the answers named updated in place.
 
         A second call, matching how Contract's elevators are managed via
         add-elevators rather than nested inside the contract payload - see
