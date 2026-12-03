@@ -27,7 +27,6 @@ from apps.elevators.models import Elevator, ElevatorStatus
 from apps.faults.models import Fault, FaultChannel, FaultPriority, FaultStatus
 from apps.inspections.models import Inspection, InspectionKind, Label, NonConformityStatus
 from apps.maintenance.models import (
-    ChecklistItem,
     ChecklistResult,
     MaintenanceVisit,
     MaintenanceVisitItem,
@@ -98,13 +97,46 @@ class TestVisitsAndThePlan:
             completed = MaintenanceVisit.objects.filter(status=VisitStatus.COMPLETED)
             assert completed.exists()
             for visit in completed[:10]:
-                assert visit.items.count() == len(ChecklistItem.values)
+                assert visit.items.count() > 0
             attention = MaintenanceVisitItem.objects.filter(result=ChecklistResult.ATTENTION_NEEDED)
             assert attention.exists()
             assert all(item.note for item in attention)
             failed = MaintenanceVisit.objects.exclude(status=VisitStatus.COMPLETED)
             assert failed.exists()
             assert all(visit.status_note for visit in failed)
+
+    def test_demo_activity_records_form_visits(self, seeded):
+        from apps.maintenance.data.default_template import DEFAULT_PERIODS
+        from apps.maintenance.templates import cumulative_items
+
+        with company_context(seeded.id):
+            found = list(
+                MaintenanceVisit.objects.filter(status=VisitStatus.COMPLETED).select_related(
+                    "checklist_period"
+                )
+            )
+            assert found
+            completed = []
+            for visit in found:
+                assert visit.checklist_period is not None
+                assert visit.period_name == visit.checklist_period.name
+                completed.append((visit, visit.checklist_period))
+            assert {period.months for _visit, period in completed} == {1, 6}
+            for visit, period in completed[:30]:
+                expected = {item.pk for item in cumulative_items(period)}
+                rows = list(visit.items.all())
+                assert {row.template_item_id for row in rows} == expected
+                assert all(row.label and row.item == "" for row in rows)
+            results = set(MaintenanceVisitItem.objects.values_list("result", flat=True).distinct())
+            assert results == {ChecklistResult.OK, ChecklistResult.ATTENTION_NEEDED}
+            known = {label for _n, _m, labels in DEFAULT_PERIODS for label in labels}
+            assert set(demo_activity.ACTIVITY["form_attention_notes"]) <= known
+            # Every lift's half-yearly visits fall in a different month of the cycle.
+            per_lift: dict[Any, set[int]] = {}
+            for visit, period in completed:
+                if period.months == 6:
+                    per_lift.setdefault(visit.elevator_id, set()).add(visit.visit_date.month)
+            assert all(len(found) <= 2 for found in per_lift.values())
 
     def test_the_plan_is_the_generators_and_closed_by_visits(self, seeded):
         today = local_today()
@@ -520,10 +552,10 @@ class TestSeedConsistency:
             for lift in lifts:
                 by_building.setdefault(lift.building_id, []).append(lift.name)
             assert all(len(names) == len(set(names)) for names in by_building.values())
-            notes = demo_activity.ACTIVITY["attention_notes"]
+            notes = demo_activity.ACTIVITY["form_attention_notes"]
             findings = MaintenanceVisitItem.objects.filter(result=ChecklistResult.ATTENTION_NEEDED)
             assert findings.exists()
-            assert all(item.note == notes[item.item] for item in findings)
+            assert all(item.note == notes[item.label] for item in findings)
             staff = {u.full_name for u in User.objects.filter(company=seeded)}
             contacts = set(CustomerContact.objects.values_list("full_name", flat=True))
             assert staff.isdisjoint(contacts)

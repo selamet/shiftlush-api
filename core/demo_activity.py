@@ -82,14 +82,16 @@ from apps.ledger.models import (
 )
 from apps.maintenance import services as maintenance
 from apps.maintenance.models import (
-    ChecklistItem,
+    ChecklistPeriod,
     ChecklistResult,
+    ChecklistTemplateItem,
     MaintenanceVisit,
     PlannedVisit,
     PlannedVisitStatus,
     SignatureStatus,
     VisitStatus,
 )
+from apps.maintenance.templates import cumulative_items, live_periods, seed_default_template
 from apps.notifications.models import Notification
 from apps.portal import services as portal
 from apps.portal.models import PortalAccount
@@ -148,6 +150,10 @@ class _Firm:
     technicians: list[User]
     technician_of: dict[Any, User]
     covered: list[Elevator]
+    #: The firm's form by period length: the period and the items a visit of it carries.
+    forms: dict[int, tuple[ChecklistPeriod, list[ChecklistTemplateItem]]] = field(
+        default_factory=dict
+    )
 
 
 def populate_activity(
@@ -210,7 +216,11 @@ def _firm(company: Company) -> _Firm:
         .distinct()
         .order_by("registration_number", "id")
     )
-    return _Firm(company, owner, office, technicians, technician_of, covered)
+    template = seed_default_template(company.id)
+    forms = {
+        period.months: (period, list(cumulative_items(period))) for period in live_periods(template)
+    }
+    return _Firm(company, owner, office, technicians, technician_of, covered, forms)
 
 
 def _technician_for(firm: _Firm, elevator: Elevator) -> User:
@@ -304,27 +314,35 @@ def _contract_lifecycle(firm: _Firm, rng: random.Random, today: date, activity: 
 # Maintenance visits ------------------------------------------------------------------
 
 
-def _checklist(rng: random.Random) -> list[maintenance.ChecklistEntry]:
-    """A full checklist, mostly OK; now and then a finding, noted on its own item.
+def _form_period(firm: _Firm, elevator: Elevator, day: date) -> int:
+    """The length of the period a visit of this lift on this day is: 6 every sixth month.
 
-    A note is only ever written under the item it is about — an intercom remark
-    under "floor leveling accuracy" is the kind of slip that makes a demo stop
-    being believed (audit P3-16) — so only items with a note in demo.json can
-    come out "attention needed".
+    Each lift has its own place in the half-yearly cycle (its position among
+    the covered lifts), so the half-yearly visits are spread over the year
+    rather than all falling in one month. Months the firm's form has no period
+    for fall back to the shortest one.
     """
-    notes: dict[str, str] = ACTIVITY["attention_notes"]
-    entries: list[maintenance.ChecklistEntry] = []
-    for item in ChecklistItem.values:
-        roll = rng.random()
-        if roll < 0.08 and item in notes:
-            entries.append(
-                {"item": item, "result": ChecklistResult.ATTENTION_NEEDED, "note": notes[item]}
+    position = firm.covered.index(elevator)
+    months = 6 if (day.year * 12 + day.month + position) % 6 == 0 else 1
+    return months if months in firm.forms else min(firm.forms)
+
+
+def _form_answers(firm: _Firm, rng: random.Random, months: int) -> list[maintenance.FormAnswer]:
+    """An answer to every item of the period's form, mostly OK, a few findings with a note."""
+    notes: dict[str, str] = ACTIVITY["form_attention_notes"]
+    answers: list[maintenance.FormAnswer] = []
+    for item in firm.forms[months][1]:
+        if rng.random() < 0.04 and item.label in notes:
+            answers.append(
+                {
+                    "template_item": item,
+                    "result": ChecklistResult.ATTENTION_NEEDED,
+                    "note": notes[item.label],
+                }
             )
-        elif roll < 0.09 and item == ChecklistItem.AUTOMATIC_RESCUE_DEVICE:
-            entries.append({"item": item, "result": ChecklistResult.NOT_APPLICABLE, "note": ""})
         else:
-            entries.append({"item": item, "result": ChecklistResult.OK, "note": ""})
-    return entries
+            answers.append({"template_item": item, "result": ChecklistResult.OK, "note": ""})
+    return answers
 
 
 _STATUS_NOTES: dict[str, str] = {
@@ -339,6 +357,9 @@ def _visit(
     contract = _contract_on(elevator, day)
     if contract is None:
         return None
+    completed = status == VisitStatus.COMPLETED
+    months = _form_period(firm, elevator, day) if completed else None
+    period = firm.forms[months][0] if months is not None else None
     visit = MaintenanceVisit.objects.create(
         company=firm.company,
         elevator=elevator,
@@ -347,13 +368,22 @@ def _visit(
         visit_date=day,
         status=status,
         status_note=_STATUS_NOTES.get(status, ""),
-        work_notes=rng.choice(ACTIVITY["work_notes"]) if status == VisitStatus.COMPLETED else "",
+        work_notes=rng.choice(ACTIVITY["work_notes"]) if completed else "",
         parts_replaced=rng.choice(ACTIVITY["parts"]) if rng.random() < 0.15 else "",
+        checklist_period=period,
+        period_name=period.name if period is not None else "",
         created_by=firm.office,
         updated_by=firm.office,
     )
-    if status == VisitStatus.COMPLETED:
-        maintenance.set_checklist(visit=visit, items=_checklist(rng))
+    if period is not None and months is not None:
+        # The demo's visits are recorded on the firm's form, as the product records them.
+        maintenance.record_form_answers(
+            visit=visit,
+            period=period,
+            answers=_form_answers(firm, rng, months),
+            loaded_at=timezone.now(),
+            completed=True,
+        )
     maintenance.recalculate_next_maintenance(elevator)
     maintenance.sync_plan_for_visit(visit)
     return visit
