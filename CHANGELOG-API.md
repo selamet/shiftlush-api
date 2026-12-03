@@ -704,7 +704,13 @@ carried as compatibility shims nobody will ever remove.
     (`signed`, `pending` or `none`).
   - The monthly report's attention lines print the question's label followed by
     `: Hayır`.
-- `AttachmentCategory` grew `technician_signature`.
+- `AttachmentCategory` grew `technician_signature`: one PNG up to 200 KB per
+  visit, accepted only when the visit's `technician_signature_status` is
+  `signed` (`409 SIGNATURE_NOT_EXPECTED` otherwise, `409 SIGNATURE_EXISTS` for a
+  second) and never deleted (`409 SIGNATURE_CANNOT_BE_DELETED`). It lives beside
+  the building's signature, not instead of it.
+- The portal's visit read gains `technician_signature` (a file, or null), and
+  the portal may download it.
 
 - **`district_id` and `province_id` on every named address read** (`BuildingRead`,
   `ComplexRead`), so a client can fill a province and district picker from a

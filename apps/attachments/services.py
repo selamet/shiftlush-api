@@ -47,6 +47,10 @@ MAX_SIZE_BYTES = 10 * 1024 * 1024
 #: Categories only the server writes, through `save_bytes`. A person never
 #: uploads one: a monthly report is the PDF the server rendered and sent.
 SERVER_ONLY_CATEGORIES = frozenset({AttachmentCategory.MONTHLY_REPORT})
+#: The building's and the technician's signature images share their rules.
+SIGNATURE_CATEGORIES = frozenset(
+    {AttachmentCategory.SIGNATURE, AttachmentCategory.TECHNICIAN_SIGNATURE}
+)
 
 #: Which model each polymorphic `object_type` refers to. A plain map rather than
 #: contenttypes: the join buys nothing and complicates the tenant filter.
@@ -124,10 +128,12 @@ def prepare_upload(
         # yours" differently from "that elevator does not exist" turns this into
         # a way to count another company's records.
         raise NotFound()
-    if category == AttachmentCategory.SIGNATURE:
+    if category in SIGNATURE_CATEGORIES:
         from apps.maintenance.signatures import check_signature_upload
 
-        check_signature_upload(company_id, object_type, object_id, mime_type, size_bytes)
+        check_signature_upload(
+            company_id, object_type, object_id, mime_type, size_bytes, category=category
+        )
 
     # Everything the confirmation needs is in the key. That is not decoration:
     # it means the second call cannot disagree with the first about what was
@@ -237,14 +243,16 @@ def confirm_upload(
     if stored.content_type not in ALLOWED_TYPES:
         storage.delete(backend, storage_key)
         raise BusinessRuleError(ErrorCode.UNSUPPORTED_MIME_TYPE)
-    if category == AttachmentCategory.SIGNATURE:
+    if category in SIGNATURE_CATEGORIES:
         from apps.maintenance.signatures import check_signature_confirm
 
         # A refused signature is a person's signature with no record pointing
         # at it, which nothing would ever find again: delete it, as the size
         # and type refusals above delete theirs.
         try:
-            check_signature_confirm(company_id, object_id, stored.content_type, stored.size_bytes)
+            check_signature_confirm(
+                company_id, object_id, stored.content_type, stored.size_bytes, category=category
+            )
         except (BusinessRuleError, Conflict):
             storage.delete(backend, storage_key)
             raise

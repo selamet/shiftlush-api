@@ -89,6 +89,7 @@ class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
     # same name, the image beside the photos rather than among them.
     signature_state = serializers.SerializerMethodField()
     signature = serializers.SerializerMethodField()
+    technician_signature = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceVisit
@@ -108,6 +109,7 @@ class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
             "signed_at",
             "amended_after_signature",
             "signature",
+            "technician_signature",
         ]
         read_only_fields = fields
 
@@ -122,6 +124,11 @@ class PortalVisitSerializer(serializers.ModelSerializer[MaintenanceVisit]):
     @extend_schema_field(PortalFileSerializer(allow_null=True))
     def get_signature(self, visit: MaintenanceVisit) -> dict[str, Any] | None:
         image = self.context.get("signatures", {}).get(visit.pk)
+        return None if image is None else cast(dict[str, Any], PortalFileSerializer(image).data)
+
+    @extend_schema_field(PortalFileSerializer(allow_null=True))
+    def get_technician_signature(self, visit: MaintenanceVisit) -> dict[str, Any] | None:
+        image = self.context.get("technician_signatures", {}).get(visit.pk)
         return None if image is None else cast(dict[str, Any], PortalFileSerializer(image).data)
 
 

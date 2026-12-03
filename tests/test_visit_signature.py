@@ -410,3 +410,93 @@ class TestReviewFixes:
         mark(visit, "declined")
         assert confirm(client, key).status_code == 409
         assert not any(stored_key == key for _, stored_key in bucket.objects)
+
+
+# The technician's signature ------------------------------------------------------
+
+
+def mark_technician(visit: MaintenanceVisit, status: str) -> None:
+    MaintenanceVisit.unscoped.filter(pk=visit.pk).update(technician_signature_status=status)
+
+
+class TestTechnicianSignatureImage:
+    CATEGORY = "technician_signature"
+
+    @pytest.fixture
+    def tech_signed(self, a_visit: Any) -> tuple[Any, MaintenanceVisit, Any]:
+        company, visit = a_visit
+        mark_technician(visit, "signed")
+        return company, visit, api_for(visit.technician)
+
+    def _put(self, client: Any, visit: MaintenanceVisit, bucket: Any) -> Any:
+        key = signature_ticket(client, visit, category=self.CATEGORY).data["storage_key"]
+        uploaded(bucket, key, size=20_000, content_type=PNG)
+        return confirm(client, key)
+
+    def test_technician_signature_upload_needs_a_signed_status(self, a_visit, bucket):
+        _, visit = a_visit
+        client = api_for(visit.technician)
+        refused = signature_ticket(client, visit, category=self.CATEGORY)
+        assert (refused.status_code, refused.data["error"]["code"]) == (
+            409,
+            "SIGNATURE_NOT_EXPECTED",
+        )
+        # The building having signed does not stand in for the technician.
+        mark(visit, "signed")
+        assert signature_ticket(client, visit, category=self.CATEGORY).status_code == 409
+        mark_technician(visit, "signed")
+        assert signature_ticket(client, visit, category=self.CATEGORY).status_code == 200
+
+    def test_technician_signature_is_png_and_small(self, tech_signed):
+        _, visit, client = tech_signed
+        jpeg = signature_ticket(client, visit, category=self.CATEGORY, mime_type="image/jpeg")
+        assert jpeg.data["error"]["code"] == "UNSUPPORTED_MIME_TYPE"
+        big = signature_ticket(client, visit, category=self.CATEGORY, size_bytes=300_000)
+        assert big.data["error"]["code"] == "FILE_TOO_LARGE"
+
+    def test_second_technician_signature_is_refused(self, tech_signed, bucket):
+        _, visit, client = tech_signed
+        assert self._put(client, visit, bucket).status_code == 201
+        second = self._put(client, visit, bucket)
+        assert (second.status_code, second.data["error"]["code"]) == (409, "SIGNATURE_EXISTS")
+
+    def test_technician_signature_cannot_be_deleted(self, tech_signed, bucket):
+        _, visit, client = tech_signed
+        image = self._put(client, visit, bucket).data["id"]
+        response = client.delete(reverse("attachment-detail", args=[image]))
+        assert (response.status_code, response.data["error"]["code"]) == (
+            409,
+            "SIGNATURE_CANNOT_BE_DELETED",
+        )
+
+    def test_building_and_technician_signatures_coexist(self, tech_signed, bucket):
+        _, visit, client = tech_signed
+        mark(visit, "signed")
+        assert self._put(client, visit, bucket).status_code == 201
+        key = signature_ticket(client, visit).data["storage_key"]
+        uploaded(bucket, key, size=20_000, content_type=PNG)
+        assert confirm(client, key).status_code == 201
+
+    def test_technician_signature_state_pending_then_signed(self, tech_signed, bucket):
+        from apps.maintenance.signatures import technician_signature_state
+
+        _, visit, client = tech_signed
+        with company_context(visit.company_id):
+            assert (
+                technician_signature_state(MaintenanceVisit.objects.get(pk=visit.pk)) == "pending"
+            )
+        self._put(client, visit, bucket)
+        with company_context(visit.company_id):
+            assert technician_signature_state(MaintenanceVisit.objects.get(pk=visit.pk)) == "signed"
+
+    def test_the_portal_downloads_the_technician_signature(self, world, bucket):
+        from apps.attachments.models import ObjectType
+        from tests.test_portal import portal_for
+
+        site = world["ours"]
+        with company_context(world["shop"].company.id):
+            image = site._file(ObjectType.MAINTENANCE_VISIT, site.visit.pk, "technician_signature")
+        response = portal_for(site.account).get(
+            reverse("portal-file-download-url", args=[image.pk])
+        )
+        assert response.status_code == 200, response.data

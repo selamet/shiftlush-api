@@ -245,19 +245,27 @@ class PortalVisitViewSet(
             visits = [instance]
         files: defaultdict[Any, list[Attachment]] = defaultdict(list)
         signatures: dict[Any, Attachment] = {}
+        technician_signatures: dict[Any, Attachment] = {}
         if visits:
             for attachment in Attachment.objects.filter(
                 object_type=ObjectType.MAINTENANCE_VISIT,
-                category__in=[AttachmentCategory.PHOTO, AttachmentCategory.SIGNATURE],
+                category__in=[
+                    AttachmentCategory.PHOTO,
+                    AttachmentCategory.SIGNATURE,
+                    AttachmentCategory.TECHNICIAN_SIGNATURE,
+                ],
                 object_id__in=[visit.pk for visit in visits],
             ).order_by("created_at", "id"):
                 if attachment.category == AttachmentCategory.SIGNATURE:
                     signatures[attachment.object_id] = attachment
+                elif attachment.category == AttachmentCategory.TECHNICIAN_SIGNATURE:
+                    technician_signatures[attachment.object_id] = attachment
                 else:
                     files[attachment.object_id].append(attachment)
         kwargs.setdefault("context", self.get_serializer_context())
         kwargs["context"]["files"] = files
         kwargs["context"]["signatures"] = signatures
+        kwargs["context"]["technician_signatures"] = technician_signatures
         if kwargs.get("many"):
             args = (visits, *args[1:])
         return super().get_serializer(*args, **kwargs)
@@ -370,8 +378,12 @@ def files_of_customer(customer_id: Any) -> Q:
     return (
         Q(
             object_type=ObjectType.MAINTENANCE_VISIT,
-            # The building's own signature is the building's to see.
-            category__in=[AttachmentCategory.PHOTO, AttachmentCategory.SIGNATURE],
+            # Both signatures on the form are the building's to see.
+            category__in=[
+                AttachmentCategory.PHOTO,
+                AttachmentCategory.SIGNATURE,
+                AttachmentCategory.TECHNICIAN_SIGNATURE,
+            ],
             object_id__in=visits.values("id"),
         )
         | Q(

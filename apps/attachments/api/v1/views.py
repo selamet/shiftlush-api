@@ -60,7 +60,10 @@ class AttachmentViewSet(
         # A visit's signature is what the building agreed to; it is kept for
         # good, by every role (visit signature spec). Everything else deletes
         # as before.
-        if instance.category == AttachmentCategory.SIGNATURE:
+        if instance.category in (
+            AttachmentCategory.SIGNATURE,
+            AttachmentCategory.TECHNICIAN_SIGNATURE,
+        ):
             raise Conflict(ErrorCode.SIGNATURE_CANNOT_BE_DELETED)
         # A monthly report's PDF is the report: without it the report can be
         # neither sent nor read. It is replaced only by rendering it again.

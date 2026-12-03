@@ -14693,6 +14693,11 @@ components:
           - $ref: '#/components/schemas/PortalFile'
           nullable: true
           readOnly: true
+        technician_signature:
+          allOf:
+          - $ref: '#/components/schemas/PortalFile'
+          nullable: true
+          readOnly: true
       required:
       - amended_after_signature
       - elevator
@@ -14708,6 +14713,7 @@ components:
       - signer_role
       - status
       - technician_first_name
+      - technician_signature
       - visit_date
     PortalVisitItem:
       type: object

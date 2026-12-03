@@ -83,11 +83,16 @@ MAX_SIGNATURE_BYTES = 200 * 1024
 SIGNATURE_MIME_TYPE = "image/png"
 
 
-def _signed_visit_exists(company_id: uuid.UUID, visit_id: Any) -> bool:
+def _signed_visit_exists(company_id: uuid.UUID, visit_id: Any, *, category: str) -> bool:
     # Unscoped with an explicit company, as the attachment service reads its
     # targets: a permission-shaped check must not depend on company_context.
+    field = (
+        "technician_signature_status"
+        if category == AttachmentCategory.TECHNICIAN_SIGNATURE
+        else "signature_status"
+    )
     return MaintenanceVisit.unscoped.filter(
-        company_id=company_id, pk=visit_id, signature_status=SignatureStatus.SIGNED
+        company_id=company_id, pk=visit_id, **{field: SignatureStatus.SIGNED}
     ).exists()
 
 
@@ -99,33 +104,48 @@ def _check_image(mime_type: str, size_bytes: int) -> None:
 
 
 def check_signature_upload(
-    company_id: uuid.UUID, object_type: str, visit_id: Any, mime_type: str, size_bytes: int
+    company_id: uuid.UUID,
+    object_type: str,
+    visit_id: Any,
+    mime_type: str,
+    size_bytes: int,
+    *,
+    category: str,
 ) -> None:
-    """Before a signature's upload URL is issued: a small PNG, for a signed visit."""
+    """Before a signature's upload URL is issued: a small PNG, for a signed visit.
+
+    `category` is the building's (SIGNATURE) or the technician's
+    (TECHNICIAN_SIGNATURE); each reads its own status on the visit.
+    """
     if object_type != ObjectType.MAINTENANCE_VISIT:
         raise BusinessRuleError(ErrorCode.SIGNATURE_NOT_EXPECTED)
     _check_image(mime_type, size_bytes)
-    if not _signed_visit_exists(company_id, visit_id):
+    if not _signed_visit_exists(company_id, visit_id, category=category):
         raise Conflict(ErrorCode.SIGNATURE_NOT_EXPECTED)
 
 
 def check_signature_confirm(
-    company_id: uuid.UUID, visit_id: Any, mime_type: str, size_bytes: int
+    company_id: uuid.UUID,
+    visit_id: Any,
+    mime_type: str,
+    size_bytes: int,
+    *,
+    category: str,
 ) -> None:
     """Before a signature is recorded: still a signed visit, still its only one.
 
     A retried confirmation of the same object never reaches here — the
     attachment service returns the record it already made — so "exists" is
-    always a second, different image.
+    always a second, different image of the same category.
     """
     _check_image(mime_type, size_bytes)
-    if not _signed_visit_exists(company_id, visit_id):
+    if not _signed_visit_exists(company_id, visit_id, category=category):
         raise Conflict(ErrorCode.SIGNATURE_NOT_EXPECTED)
     if Attachment.unscoped.filter(
         company_id=company_id,
         object_type=ObjectType.MAINTENANCE_VISIT,
         object_id=visit_id,
-        category=AttachmentCategory.SIGNATURE,
+        category=category,
         is_deleted=False,
     ).exists():
         raise Conflict(ErrorCode.SIGNATURE_EXISTS)
