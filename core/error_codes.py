@@ -110,6 +110,7 @@ class ErrorCode(models.TextChoices):
         "ELEVATOR_ALREADY_CONTRACTED",
         "Elevator is already covered by an open contract",
     )
+    CONTRACT_NOT_DRAFT = ("CONTRACT_NOT_DRAFT", "Only a draft contract can be activated")
     NO_ACTIVE_CONTRACT_FOR_ELEVATOR = (
         "NO_ACTIVE_CONTRACT_FOR_ELEVATOR",
         "The named contract is not active or does not cover this elevator",
