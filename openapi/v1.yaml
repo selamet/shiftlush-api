@@ -11055,26 +11055,28 @@ components:
           format: uuid
           readOnly: true
         item:
-          $ref: '#/components/schemas/MaintenanceChecklistItem'
+          oneOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          - $ref: '#/components/schemas/BlankEnum'
         result:
           $ref: '#/components/schemas/MaintenanceChecklistResult'
         note:
           type: string
       required:
       - id
-      - item
       - result
     MaintenanceVisitItemRequest:
       type: object
       properties:
         item:
-          $ref: '#/components/schemas/MaintenanceChecklistItem'
+          oneOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          - $ref: '#/components/schemas/BlankEnum'
         result:
           $ref: '#/components/schemas/MaintenanceChecklistResult'
         note:
           type: string
       required:
-      - item
       - result
     MaintenanceVisitRead:
       type: object

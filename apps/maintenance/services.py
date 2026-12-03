@@ -29,6 +29,8 @@ from django.utils import timezone
 from apps.contracts.models import Contract, ContractElevator, ContractStatus
 from apps.elevators.models import Elevator
 from apps.maintenance.models import (
+    LEGACY_LABELS,
+    LEGACY_SECTION,
     MaintenanceVisit,
     MaintenanceVisitItem,
     PlannedVisit,
@@ -121,6 +123,9 @@ def set_checklist(
             company_id=visit.company_id,
             visit=visit,
             item=entry["item"],
+            label=LEGACY_LABELS[entry["item"]],
+            section=LEGACY_SECTION,
+            order=list(LEGACY_LABELS).index(entry["item"]) + 1,
             result=entry["result"],
             note=entry.get("note") or "",
         )

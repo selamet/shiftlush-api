@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from django.db import models
 
+from apps.elevators.models import DriveType
 from core.models import CompanyOwnedModel
 
 
@@ -36,6 +37,30 @@ class ChecklistItem(models.TextChoices):
     PIT_CONDITION = "pit_condition", "Pit condition and cleanliness"
     MACHINE_ROOM_CONDITION = "machine_room_condition", "Machine room condition and ventilation"
     EARTHING_GROUNDING = "earthing_grounding", "Earthing / grounding"
+
+
+#: Section a legacy (fixed-enum) answer is filed under, and the Turkish label
+#: each enum value carried on screen, in enum order (order = position, 1-based).
+#: Migration 0008 keeps its own frozen copy of these.
+LEGACY_SECTION = "Bakım"
+LEGACY_LABELS: dict[str, str] = {
+    "brake_system": "Fren sistemi",
+    "hoisting_ropes": "Halatlar ve kablolar",
+    "landing_doors": "Kat kapıları ve kilitleri",
+    "car_door_safety_edge": "Kabin kapısı ve fotosel/güvenlik kenarı",
+    "limit_switches": "Limit şalterleri",
+    "guide_rail_lubrication": "Ray yağlaması",
+    "car_lighting": "Kabin aydınlatması",
+    "emergency_lighting": "Acil aydınlatma",
+    "emergency_alarm_intercom": "Acil alarm / interkom",
+    "control_panel_buttons": "Kumanda paneli ve çağrı butonları",
+    "leveling_accuracy": "Kat seviyeleme hassasiyeti",
+    "overload_device": "Aşırı yük sensörü",
+    "automatic_rescue_device": "Otomatik kurtarma (ARD) testi",
+    "pit_condition": "Kuyu dibi durumu ve temizliği",
+    "machine_room_condition": "Makine dairesi durumu ve havalandırma",
+    "earthing_grounding": "Topraklama",
+}
 
 
 class ChecklistResult(models.TextChoices):
@@ -89,6 +114,27 @@ class MaintenanceVisit(CompanyOwnedModel):
     # building signed for what the visit said then.
     amended_after_signature = models.BooleanField(default=False)
 
+    # The form this visit was filled from (spec 2026-12-03-maintenance-form-
+    # templates-design). `period_name` is a copy: renaming the period later
+    # must not rewrite what the visit said.
+    checklist_period = models.ForeignKey(
+        "ChecklistPeriod",
+        on_delete=models.PROTECT,
+        related_name="visits",
+        null=True,
+        blank=True,
+    )
+    period_name = models.CharField(max_length=60, blank=True)
+    started_at = models.TimeField(null=True, blank=True)
+    finished_at = models.TimeField(null=True, blank=True)
+    risk_notes = models.TextField(blank=True)
+    # The lift's details as the technician found them on the form.
+    drive_type = models.CharField(max_length=32, choices=DriveType.choices, blank=True)
+    serial_number = models.CharField(max_length=100, blank=True)
+    technician_signature_status = models.CharField(
+        max_length=20, choices=[("signed", "Signed")], blank=True
+    )
+
     class Meta:
         db_table = "maintenance_visit"
         ordering = ["-visit_date", "id"]
@@ -105,6 +151,14 @@ class MaintenanceVisit(CompanyOwnedModel):
                 condition=models.Q(signer_role__in=[*SignerRole.values, ""]),
                 name="maintenance_visit_signer_role_valid",
             ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(started_at__isnull=True)
+                    | models.Q(finished_at__isnull=True)
+                    | models.Q(finished_at__gte=models.F("started_at"))
+                ),
+                name="maintenance_visit_times_ordered",
+            ),
         ]
         indexes = [
             models.Index(fields=["elevator", "-visit_date"]),
@@ -117,22 +171,48 @@ class MaintenanceVisit(CompanyOwnedModel):
 
 class MaintenanceVisitItem(CompanyOwnedModel):
     visit = models.ForeignKey(MaintenanceVisit, on_delete=models.PROTECT, related_name="items")
-    item = models.CharField(max_length=32, choices=ChecklistItem.choices)
+    # Legacy answers (fixed enum) set `item`; answers to a firm's own form set
+    # `template_item`. Exactly one of the two, by constraint.
+    item = models.CharField(max_length=32, choices=ChecklistItem.choices, blank=True)
+    template_item = models.ForeignKey(
+        "ChecklistTemplateItem",
+        on_delete=models.PROTECT,
+        related_name="answers",
+        null=True,
+        blank=True,
+    )
+    # A copy of the question as it read when answered, so editing or archiving
+    # the template never rewrites a past visit.
+    label = models.CharField(max_length=200, blank=True)
+    section = models.CharField(max_length=60, blank=True)
+    order = models.PositiveIntegerField(default=0)
     result = models.CharField(max_length=20, choices=ChecklistResult.choices)
     note = models.TextField(blank=True)
 
     class Meta:
         db_table = "maintenance_visit_item"
-        ordering = ["visit_id", "item", "id"]
+        ordering = ["visit_id", "order", "id"]
         constraints = [
             models.UniqueConstraint(
                 fields=["visit", "item"],
-                condition=models.Q(is_deleted=False),
+                condition=models.Q(is_deleted=False) & ~models.Q(item=""),
                 name="uq_maintenance_visit_item",
             ),
+            models.UniqueConstraint(
+                fields=["visit", "template_item"],
+                condition=models.Q(is_deleted=False, template_item__isnull=False),
+                name="uq_maintenance_visit_template_item",
+            ),
             models.CheckConstraint(
-                condition=models.Q(item__in=ChecklistItem.values),
+                condition=models.Q(item__in=[*ChecklistItem.values, ""]),
                 name="maintenance_visit_item_valid",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (~models.Q(item="") & models.Q(template_item__isnull=True))
+                    | (models.Q(item="") & models.Q(template_item__isnull=False))
+                ),
+                name="maintenance_visit_item_one_source",
             ),
             models.CheckConstraint(
                 condition=models.Q(result__in=ChecklistResult.values),
