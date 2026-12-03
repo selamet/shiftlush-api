@@ -500,3 +500,42 @@ class TestTechnicianSignatureImage:
             reverse("portal-file-download-url", args=[image.pk])
         )
         assert response.status_code == 200, response.data
+
+
+class TestTechnicianRoleUploadsOwnSignature:
+    """A real TECHNICIAN-role user, not the company owner the fixtures use."""
+
+    def _technician(self, company: Any, visit: MaintenanceVisit, *, assigned: bool, email: str):
+        from apps.users.models import Role
+
+        with company_context(company.id):
+            technician = User.objects.create_user(
+                company=company,
+                email=email,
+                password="correct-horse-battery",
+                first_name="T",
+                last_name="Tech",
+                role=Role.TECHNICIAN,
+            )
+            if assigned:
+                technician.customer_assignments.create(
+                    company=company, customer=visit.elevator.building.customer
+                )
+        return api_for(technician)
+
+    def test_upload_url_and_confirm_for_their_own_visit(self, a_visit, bucket):
+        company, visit = a_visit
+        mark_technician(visit, "signed")
+        client = self._technician(company, visit, assigned=True, email="own-tech@example.com")
+        ticket = signature_ticket(client, visit, category="technician_signature")
+        assert ticket.status_code == 200, ticket.data
+        uploaded(bucket, ticket.data["storage_key"], size=20_000, content_type=PNG)
+        response = confirm(client, ticket.data["storage_key"])
+        assert response.status_code == 201, response.data
+
+    def test_a_visit_that_is_not_theirs_is_refused(self, a_visit):
+        company, visit = a_visit
+        mark_technician(visit, "signed")
+        client = self._technician(company, visit, assigned=False, email="other-tech@example.com")
+        response = signature_ticket(client, visit, category="technician_signature")
+        assert response.status_code in (403, 404), response.data

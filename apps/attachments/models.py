@@ -34,6 +34,12 @@ class AttachmentCategory(models.TextChoices):
     OTHER = "other", "Other"
 
 
+#: The building's and the technician's signature images share their rules.
+SIGNATURE_CATEGORIES = frozenset(
+    {AttachmentCategory.SIGNATURE, AttachmentCategory.TECHNICIAN_SIGNATURE}
+)
+
+
 class StorageBackend(models.TextChoices):
     R2 = "r2", "Cloudflare R2"
     LOCAL = "local", "Local (development)"

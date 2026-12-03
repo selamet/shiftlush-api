@@ -28,7 +28,7 @@ from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet
 
 from apps.attachments.api.v1.serializers import DownloadUrlSerializer
-from apps.attachments.models import Attachment, AttachmentCategory, ObjectType
+from apps.attachments.models import SIGNATURE_CATEGORIES, Attachment, AttachmentCategory, ObjectType
 from apps.attachments.services import download_url
 from apps.customers.models import Customer, CustomerContact
 from apps.elevators.models import Elevator
@@ -249,11 +249,7 @@ class PortalVisitViewSet(
         if visits:
             for attachment in Attachment.objects.filter(
                 object_type=ObjectType.MAINTENANCE_VISIT,
-                category__in=[
-                    AttachmentCategory.PHOTO,
-                    AttachmentCategory.SIGNATURE,
-                    AttachmentCategory.TECHNICIAN_SIGNATURE,
-                ],
+                category__in=[AttachmentCategory.PHOTO, *SIGNATURE_CATEGORIES],
                 object_id__in=[visit.pk for visit in visits],
             ).order_by("created_at", "id"):
                 if attachment.category == AttachmentCategory.SIGNATURE:
@@ -379,11 +375,7 @@ def files_of_customer(customer_id: Any) -> Q:
         Q(
             object_type=ObjectType.MAINTENANCE_VISIT,
             # Both signatures on the form are the building's to see.
-            category__in=[
-                AttachmentCategory.PHOTO,
-                AttachmentCategory.SIGNATURE,
-                AttachmentCategory.TECHNICIAN_SIGNATURE,
-            ],
+            category__in=[AttachmentCategory.PHOTO, *SIGNATURE_CATEGORIES],
             object_id__in=visits.values("id"),
         )
         | Q(

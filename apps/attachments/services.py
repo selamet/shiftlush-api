@@ -26,7 +26,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 from uuid_utils.compat import uuid7
 
-from apps.attachments.models import Attachment, AttachmentCategory, ObjectType
+from apps.attachments.models import SIGNATURE_CATEGORIES, Attachment, AttachmentCategory, ObjectType
 from core import storage
 from core.error_codes import ErrorCode
 from core.exceptions import BusinessRuleError, Conflict, field_error
@@ -47,10 +47,6 @@ MAX_SIZE_BYTES = 10 * 1024 * 1024
 #: Categories only the server writes, through `save_bytes`. A person never
 #: uploads one: a monthly report is the PDF the server rendered and sent.
 SERVER_ONLY_CATEGORIES = frozenset({AttachmentCategory.MONTHLY_REPORT})
-#: The building's and the technician's signature images share their rules.
-SIGNATURE_CATEGORIES = frozenset(
-    {AttachmentCategory.SIGNATURE, AttachmentCategory.TECHNICIAN_SIGNATURE}
-)
 
 #: Which model each polymorphic `object_type` refers to. A plain map rather than
 #: contenttypes: the join buys nothing and complicates the tenant filter.
