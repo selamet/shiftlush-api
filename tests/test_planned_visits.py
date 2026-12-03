@@ -41,6 +41,7 @@ from core import scheduling
 from core.context import company_context, system_context
 from core.error_codes import ErrorCode
 from core.templatetags.email_format import tr_month
+from tests.visit_forms import monthly_form
 
 PASSWORD = "correct-horse-battery"
 TODAY = date(2026, 10, 20)
@@ -399,6 +400,7 @@ def record_visit(plan: Plan, elevator: Elevator, day: date, status: str = VisitS
             "visit_date": day.isoformat(),
             "status": status,
             "signature_status": "not_present",
+            **(monthly_form(elevator.company_id) if status == VisitStatus.COMPLETED else {}),
         },
         format="json",
         HTTP_IDEMPOTENCY_KEY=str(uuid4()),

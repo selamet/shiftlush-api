@@ -28,6 +28,7 @@ from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from core.error_codes import ErrorCode
 from core.exceptions import BusinessRuleError
+from tests.visit_forms import monthly_form
 
 PASSWORD = "correct-horse-battery"
 
@@ -390,7 +391,9 @@ class TestMaintenanceVisitAPI:
                 "visit_date": str(date.today()),
                 "status": VisitStatus.COMPLETED,
                 "signature_status": "not_present",
+                **monthly_form(elevator.company_id),
             },
+            format="json",
         )
         assert response.status_code == 201, response.data
         visit_id = response.data["id"]
@@ -421,7 +424,9 @@ class TestMaintenanceVisitAPI:
                 "visit_date": str(date.today()),
                 "status": VisitStatus.COMPLETED,
                 "signature_status": "not_present",
+                **monthly_form(elevator.company_id),
             },
+            format="json",
         )
         assert response.status_code == 422
         assert response.data["error"]["code"] == ErrorCode.NO_ACTIVE_CONTRACT_FOR_ELEVATOR.value
@@ -499,7 +504,9 @@ class TestMaintenanceVisitAPI:
                 "visit_date": str(date.today()),
                 "status": VisitStatus.COMPLETED,
                 "signature_status": "not_present",
+                **monthly_form(elevator.company_id),
             },
+            format="json",
         )
         assert response.status_code == 201, response.data
         visit_id = response.data["id"]

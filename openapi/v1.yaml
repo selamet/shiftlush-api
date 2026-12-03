@@ -11458,8 +11458,9 @@ components:
         checklist_period:
           type: string
           format: uuid
-          description: The period of the firm's form this visit was filled from. Optional;
-            required when `items` are sent.
+          description: The period of the firm's form this visit was filled from. Required
+            on create for a completed visit and whenever `items` are sent; optional
+            for incomplete and access_denied.
         template_loaded_at:
           type: string
           format: date-time
@@ -13684,8 +13685,9 @@ components:
         checklist_period:
           type: string
           format: uuid
-          description: The period of the firm's form this visit was filled from. Optional;
-            required when `items` are sent.
+          description: The period of the firm's form this visit was filled from. Required
+            on create for a completed visit and whenever `items` are sent; optional
+            for incomplete and access_denied.
         template_loaded_at:
           type: string
           format: date-time

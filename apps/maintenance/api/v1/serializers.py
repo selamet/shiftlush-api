@@ -166,13 +166,48 @@ def _legacy_item_refused() -> serializers.ValidationError:
     )
 
 
+def _resolve_template_items(answers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Swap each answer's template_item id for the item, in one query.
+
+    Through the tenant-scoped manager, so another firm's item, a deleted one or
+    an id never issued is `does_not_exist` on that answer, as a related field
+    would say it.
+    """
+    ids = {answer["template_item"] for answer in answers if "template_item" in answer}
+    if not ids:
+        return answers
+    found = ChecklistTemplateItem.objects.select_related("period").in_bulk(list(ids))
+    missing = ids - set(found)
+    if missing:
+        raise serializers.ValidationError(
+            [
+                {
+                    "template_item": [
+                        serializers.ErrorDetail(
+                            f'Invalid pk "{answer["template_item"]}" - object does not exist.',
+                            code="does_not_exist",
+                        )
+                    ]
+                }
+                if answer.get("template_item") in missing
+                else {}
+                for answer in answers
+            ]
+        )
+    return [
+        {**answer, "template_item": found[answer["template_item"]]}
+        if "template_item" in answer
+        else answer
+        for answer in answers
+    ]
+
+
 class FormAnswerSerializer(serializers.Serializer[Any]):
     """One answer on a visit: to an item of the firm's form, or a legacy fixed-list key."""
 
-    # The tenant-scoped manager itself, not a queryset: DRF calls .all() on it
-    # per request, so another firm's item is "does not exist".
-    template_item = serializers.PrimaryKeyRelatedField(
-        queryset=ChecklistTemplateItem.objects,
+    # An id here; the visit serializer resolves every answer's item in one
+    # query (`_resolve_template_items`) rather than one query per answer.
+    template_item = serializers.UUIDField(
         required=False,
         help_text="An item of the firm's form (GET /maintenance/checklist-template/).",
     )
@@ -213,8 +248,9 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
     checklist_period = serializers.PrimaryKeyRelatedField(
         queryset=ChecklistPeriod.objects.none(),
         required=False,
-        help_text="The period of the firm's form this visit was filled from. Optional; "
-        "required when `items` are sent.",
+        help_text="The period of the firm's form this visit was filled from. Required on "
+        "create for a completed visit and whenever `items` are sent; optional for "
+        "incomplete and access_denied.",
     )
     template_loaded_at = serializers.DateTimeField(
         write_only=True,
@@ -285,7 +321,7 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
         return fields
 
     def validate_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return _each_item_once(items)
+        return _each_item_once(_resolve_template_items(items))
 
     def create(self, validated_data: dict[str, Any]) -> MaintenanceVisit:
         answers = validated_data.pop("items", None) or []
@@ -367,7 +403,9 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
             raise _legacy_item_refused()
         period = attrs.get("checklist_period")
         if period is None:
-            if answers:
+            # Decision 7: a completed visit is recorded on the form; one that
+            # could not be finished may have no checklist at all.
+            if answers or attrs.get("status") == VisitStatus.COMPLETED:
                 raise _required("checklist_period")
             attrs.pop("template_loaded_at", None)
             return

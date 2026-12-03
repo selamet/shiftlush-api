@@ -105,7 +105,7 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
         services.ensure_active_contract(elevator=elevator, contract=contract)
         super().perform_create(serializer)
         assert isinstance(serializer.instance, MaintenanceVisit)
-        services.fill_lift_details(serializer.instance)
+        services.fill_lift_details(serializer.instance, editor=authenticated_user(self.request))
         services.recalculate_next_maintenance(elevator)
         services.sync_plan_for_visit(serializer.instance)
 

@@ -20,18 +20,16 @@ from rest_framework.test import APIClient
 
 from apps.maintenance.models import (
     ChecklistItem,
-    ChecklistPeriod,
     ChecklistResult,
     MaintenanceVisit,
     MaintenanceVisitItem,
     VisitStatus,
 )
-from apps.maintenance.templates import cumulative_items
 from apps.users.models import User
 from apps.users.services import issue_tokens
-from core.context import company_context
 from core.error_codes import ErrorCode
 from tests import test_maintenance_visits
+from tests.visit_forms import monthly_form
 
 visit_fixture = test_maintenance_visits.visit_fixture
 
@@ -43,7 +41,7 @@ def api_for(user: User) -> APIClient:
 
 
 def body(elevator: Any, contract: Any, owner: User, **extra: Any) -> dict[str, Any]:
-    return {
+    payload = {
         "elevator": str(elevator.id),
         "contract": str(contract.id),
         "technician": str(owner.id),
@@ -53,6 +51,10 @@ def body(elevator: Any, contract: Any, owner: User, **extra: Any) -> dict[str, A
         "signature_status": "not_present",
         **extra,
     }
+    # A completed visit is recorded on the firm's form (GH-169, decision 7).
+    if payload["status"] == VisitStatus.COMPLETED and "checklist_period" not in payload:
+        payload = {**monthly_form(elevator.company_id), **payload}
+    return payload
 
 
 def post(user: User, payload: dict[str, Any], key: str | None = "visit-key-1") -> Any:
@@ -62,23 +64,6 @@ def post(user: User, payload: dict[str, Any], key: str | None = "visit-key-1") -
             HTTP_AUTHORIZATION=f"Bearer {issue_tokens(user).access}", HTTP_IDEMPOTENCY_KEY=key
         )
     return client.post(reverse("maintenance-visit-list"), payload, format="json")
-
-
-def monthly_form(company: Any, count: int | None = None, **answer: Any) -> dict[str, Any]:
-    """The firm's monthly form, answered (every item, or the first `count`)."""
-    with company_context(company.id):
-        period = ChecklistPeriod.objects.get(months=1, archived_at__isnull=True)
-        items = list(cumulative_items(period))[:count]
-    return {
-        "checklist_period": str(period.pk),
-        "template_loaded_at": timezone.now().isoformat(),
-        # The owner records the visit in their own name, so signs it too.
-        "technician_signature_status": "signed",
-        "items": [
-            {"template_item": str(item.pk), "result": ChecklistResult.OK, **answer}
-            for item in items
-        ],
-    }
 
 
 #: Answers on the firm's default monthly form (38 items).
@@ -136,11 +121,25 @@ class TestTheChecklistTravelsWithTheVisit:
         changed = next(row for key, row in returned.items() if str(key) == lights["template_item"])
         assert changed["note"] == "two bulbs out"
 
-    def test_a_visit_without_items_is_still_accepted(self, visit_fixture):
+    def test_an_unfinished_visit_without_items_is_still_accepted(self, visit_fixture):
         _, owner, elevator, contract = visit_fixture
-        response = post(owner, body(elevator, contract, owner))
+        payload = body(elevator, contract, owner, status=VisitStatus.INCOMPLETE)
+        response = post(owner, payload)
         assert response.status_code == 201, response.data
         assert response.data["items"] == []
+
+    def test_a_completed_visit_without_a_period_is_refused(self, visit_fixture):
+        # Decision 7: a completed visit is recorded on the firm's form.
+        _, owner, elevator, contract = visit_fixture
+        payload = body(elevator, contract, owner)
+        for name in ("checklist_period", "template_loaded_at", "items"):
+            del payload[name]
+        response = post(owner, payload)
+        assert response.status_code == 400, response.data
+        assert response.data["error"]["details"] == [
+            {"field": "checklist_period", "code": "required"}
+        ]
+        assert not MaintenanceVisit.unscoped.exists()
 
     def test_the_same_item_twice_refuses_the_whole_visit(self, visit_fixture):
         company, owner, elevator, contract = visit_fixture

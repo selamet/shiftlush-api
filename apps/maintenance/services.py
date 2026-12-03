@@ -40,10 +40,11 @@ from apps.maintenance.models import (
     PlannedVisitStatus,
     VisitStatus,
 )
-from apps.maintenance.templates import cumulative_items
+from apps.maintenance.templates import FORM_ORDER
 from apps.notifications.models import Notification, NotificationKind
 from apps.notifications.services import notify
 from apps.users.models import Role, User, UserCustomer
+from core.audit import bulk_create_audited
 from core.error_codes import ErrorCode
 from core.exceptions import BusinessRuleError, field_error
 from core.scheduling import local_today
@@ -146,12 +147,12 @@ def set_checklist(
 
 
 def _form_as_loaded(period: ChecklistPeriod, loaded_at: datetime) -> list[ChecklistTemplateItem]:
-    """The items the form of `period` listed at `loaded_at`, in form order.
+    """The items the form of `period` may be answered with, given when it was loaded.
 
     Today's cumulative set (`cumulative_items`), plus what was on the form then
     and has been archived since: an item archived after `loaded_at`, or any
     live-then item of a period archived after it. Items added since are in it
-    too; they are allowed, not required.
+    too; they are allowed, not required. One query, in form order.
     """
     return list(
         ChecklistTemplateItem.objects.filter(
@@ -162,7 +163,7 @@ def _form_as_loaded(period: ChecklistPeriod, loaded_at: datetime) -> list[Checkl
         .filter(Q(period__archived_at__isnull=True) | Q(period__archived_at__gt=loaded_at))
         .filter(Q(archived_at__isnull=True) | Q(archived_at__gt=loaded_at))
         .select_related("period")
-        .order_by("period__months", "period_id", "order", "id")
+        .order_by(*FORM_ORDER)
     )
 
 
@@ -187,40 +188,51 @@ def record_form_answers(
       (`CHECKLIST_INCOMPLETE` otherwise). Items added later are not required.
 
     Each row copies the item's label, its period's name as the section, and its
-    position on the form, so a later edit of the template never rewrites what
-    the visit said. Called inside the visit's transaction; a refusal rolls the
-    visit back with it.
+    position on the form the phone showed (items added since come after it), so
+    a later edit of the template never rewrites what the visit said. A fixed
+    number of queries however long the form: one read, one insert of the rows,
+    one of their audit entries. Called inside the visit's transaction; a
+    refusal rolls the visit back with it.
     """
     on_form = _form_as_loaded(period, loaded_at)
-    position = {item.pk: index for index, item in enumerate(on_form, start=1)}
     by_id = {item.pk: item for item in on_form}
-
     if any(answer["template_item"].pk not in by_id for answer in answers):
         raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
 
+    seen = [item for item in on_form if item.created_at <= loaded_at]
     if completed:
         answered = {answer["template_item"].pk for answer in answers}
-        required = cumulative_items(period).filter(created_at__lte=loaded_at)
-        if any(pk not in answered for pk in required.values_list("pk", flat=True)):
+        # cumulative_items(period) as of loaded_at: live items of live periods.
+        required = (
+            item.pk for item in seen if item.archived_at is None and item.period.archived_at is None
+        )
+        if any(pk not in answered for pk in required):
             raise field_error("items", ErrorCode.CHECKLIST_INCOMPLETE)
 
+    unseen = [item for item in on_form if item.created_at > loaded_at]
+    position = {item.pk: index for index, item in enumerate([*seen, *unseen], start=1)}
+    rows = []
     for answer in answers:
         item = by_id[answer["template_item"].pk]
-        MaintenanceVisitItem.objects.create(
-            company_id=visit.company_id,
-            visit=visit,
-            template_item=item,
-            label=item.label,
-            section=item.period.name,
-            order=position[item.pk],
-            result=answer["result"],
-            note=answer.get("note") or "",
+        rows.append(
+            MaintenanceVisitItem(
+                company_id=visit.company_id,
+                visit=visit,
+                template_item=item,
+                label=item.label,
+                section=item.period.name,
+                order=position[item.pk],
+                result=answer["result"],
+                note=answer.get("note") or "",
+            )
         )
-    visit.period_name = period.name
-    visit.save(update_fields=["period_name", "updated_at"])
+    bulk_create_audited(MaintenanceVisitItem, rows)
+    if visit.period_name != period.name:
+        visit.period_name = period.name
+        visit.save(update_fields=["period_name", "updated_at"])
 
 
-def fill_lift_details(visit: MaintenanceVisit) -> None:
+def fill_lift_details(visit: MaintenanceVisit, *, editor: User) -> None:
     """Write the visit's drive type and serial number onto a lift that has none.
 
     Decision 5 of the form design: the technician reads them off the lift, and
@@ -228,15 +240,17 @@ def fill_lift_details(visit: MaintenanceVisit) -> None:
     already has is never overwritten; the visit keeps its own copy either way.
     """
     elevator = visit.elevator
-    changed = [
+    changed: list[str] = [
         name
         for name in ("drive_type", "serial_number")
         if not getattr(elevator, name) and getattr(visit, name)
     ]
+    if not changed:
+        return
     for name in changed:
         setattr(elevator, name, getattr(visit, name))
-    if changed:
-        elevator.save(update_fields=[*changed, "updated_at"])
+    elevator.updated_by = editor
+    elevator.save(update_fields=[*changed, "updated_by", "updated_at"])
 
 
 # ---------------------------------------------------------------------------

@@ -12,6 +12,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -576,3 +578,92 @@ def test_an_answer_names_one_item(visit_fixture):
     )
 
     assert response.status_code == 400, response.data
+
+
+def _queries_to_record(fixture: Any, period: ChecklistPeriod) -> int:
+    company, owner, elevator, contract = fixture
+    payload = form_body(elevator, contract, owner, period, answers(items_of(company, period)))
+    client = api_for(owner)
+    with CaptureQueriesContext(connection) as captured:
+        response = client.post(URL, payload, format="json")
+    assert response.status_code == 201, response.data
+    return len(captured)
+
+
+def test_recording_a_form_costs_the_same_queries_however_long_it_is(visit_fixture):
+    # 38 answers and 52 answers: the answers are resolved in one query and
+    # inserted in one, so the count does not grow with the form.
+    found = periods_of(visit_fixture[0])
+    # The lift's first completed visit also moves its maintenance dates (one
+    # more audited save); record one first so both measured visits are alike.
+    _queries_to_record(visit_fixture, found[1])
+    monthly = _queries_to_record(visit_fixture, found[1])
+    six_monthly = _queries_to_record(visit_fixture, found[6])
+
+    assert six_monthly == monthly, (monthly, six_monthly)
+    assert six_monthly <= 60, six_monthly
+
+
+def test_a_replayed_form_visit_is_recorded_once(visit_fixture):
+    company, owner, elevator, contract = visit_fixture
+    monthly = periods_of(company)[1]
+    payload = form_body(elevator, contract, owner, monthly, answers(items_of(company, monthly)))
+    client = api_for(owner)
+
+    first = client.post(URL, payload, format="json")
+    second = client.post(URL, payload, format="json")
+
+    assert first.status_code == second.status_code == 201, second.data
+    assert first.data["id"] == second.data["id"]
+    assert MaintenanceVisit.unscoped.count() == 1
+    assert MaintenanceVisitItem.unscoped.filter(is_deleted=False).count() == 38
+
+
+def test_an_item_the_phone_never_saw_does_not_shift_the_numbering(visit_fixture):
+    company, owner, elevator, contract = visit_fixture
+    backdate_form(company)
+    monthly = periods_of(company)[1]
+    seen = items_of(company, monthly)
+    loaded_at = timezone.now() - timedelta(hours=3)
+    # Added after the phone loaded the form, at the top of the section.
+    add_item(company, monthly, "New first item", order=0)
+
+    response = api_for(owner).post(
+        URL,
+        form_body(
+            elevator,
+            contract,
+            owner,
+            monthly,
+            answers(seen),
+            template_loaded_at=loaded_at.isoformat(),
+        ),
+        format="json",
+    )
+
+    assert response.status_code == 201, response.data
+    with company_context(company.id):
+        rows = list(MaintenanceVisitItem.objects.order_by("order"))
+    assert [row.order for row in rows] == list(range(1, len(seen) + 1))
+    assert [row.label for row in rows] == [item.label for item in seen]
+
+
+def test_a_form_visit_is_audited_answer_by_answer(visit_fixture):
+    from apps.audit.models import AuditAction, AuditLog
+
+    company, owner, elevator, contract = visit_fixture
+    monthly = periods_of(company)[1]
+    response = api_for(owner).post(
+        URL,
+        form_body(elevator, contract, owner, monthly, answers(items_of(company, monthly))),
+        format="json",
+    )
+
+    assert response.status_code == 201, response.data
+    entries = AuditLog.objects.filter(
+        company_id=company.id,
+        table_name=MaintenanceVisitItem._meta.db_table,
+        action=AuditAction.CREATE,
+    )
+    assert entries.count() == 38
+    assert {entry.user_id for entry in entries} == {owner.id}

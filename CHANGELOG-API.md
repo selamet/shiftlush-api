@@ -802,6 +802,10 @@ carried as compatibility shims nobody will ever remove.
   - `items` on create are `{template_item, result, note}`. An answer with the
     legacy `item` key is `400` with code `legacy_item` on `items`; answers sent
     without `checklist_period` are `400 required` on `checklist_period`.
+  - A `completed` visit must carry `checklist_period` (`400 required`
+    otherwise); `incomplete` and `access_denied` may leave it out (decision 7).
+    An unknown or another firm's `template_item` is `400 does_not_exist` on
+    `items.template_item`.
   - An answer to an item that was not on the period's form when it was loaded
     (another period's, or archived before `template_loaded_at`) is
     `400 CHECKLIST_ITEM_NOT_IN_PERIOD`. A `completed` visit that leaves out an

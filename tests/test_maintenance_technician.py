@@ -31,6 +31,7 @@ from core.context import company_context
 from core.error_codes import ErrorCode
 from tests import test_maintenance_visits
 from tests.test_pagination_ordering import _routed_views
+from tests.visit_forms import monthly_form
 
 # The shared firm, elevator and active contract, reused rather than rebuilt.
 visit_fixture = test_maintenance_visits.visit_fixture
@@ -66,7 +67,7 @@ def make_user(company: Any, email: str, role: str) -> User:
 
 
 def visit_body(elevator: Any, contract: Any, **extra: Any) -> dict[str, Any]:
-    return {
+    payload = {
         "elevator": str(elevator.id),
         "contract": str(contract.id),
         "visit_date": str(date.today()),
@@ -74,6 +75,10 @@ def visit_body(elevator: Any, contract: Any, **extra: Any) -> dict[str, Any]:
         "signature_status": "not_present",
         **extra,
     }
+    # A completed visit is recorded on the firm's form (GH-169, decision 7).
+    if payload["status"] == VisitStatus.COMPLETED and "checklist_period" not in payload:
+        payload = {**monthly_form(elevator.company_id), **payload}
+    return payload
 
 
 @pytest.fixture

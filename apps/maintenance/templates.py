@@ -19,6 +19,9 @@ from apps.maintenance.models import (
     VisitStatus,
 )
 
+#: The order items appear on a form: shortest period first, then the item's place.
+FORM_ORDER: tuple[str, ...] = ("period__months", "order", "id")
+
 
 def cumulative_items(period: ChecklistPeriod) -> QuerySet[ChecklistTemplateItem]:
     """The items a visit of this period carries: its own and every shorter one's.
@@ -35,7 +38,7 @@ def cumulative_items(period: ChecklistPeriod) -> QuerySet[ChecklistTemplateItem]
             archived_at__isnull=True,
         )
         .select_related("period")
-        .order_by("period__months", "order", "id")
+        .order_by(*FORM_ORDER)
     )
 
 
