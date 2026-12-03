@@ -6,13 +6,21 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.maintenance.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
 from apps.maintenance.models import ChecklistPeriod, ChecklistTemplate, ChecklistTemplateItem
-from apps.maintenance.templates import cumulative_items
+from apps.maintenance.templates import cumulative_items, seed_default_template
 from apps.users.services import register_company
 from core.context import company_context
 
 
-def make_company(tag: str):
+def clear_template(company) -> None:
+    """Remove the default form a new firm starts with, for tests that build their own."""
+    ChecklistTemplateItem.unscoped.filter(company=company).delete()
+    ChecklistPeriod.unscoped.filter(company=company).delete()
+    ChecklistTemplate.unscoped.filter(company=company).delete()
+
+
+def make_company(tag: str, *, keep_default: bool = False):
     company, _owner = register_company(
         legal_name=f"Firm {tag} Ltd",
         display_name=f"Firm {tag}",
@@ -21,6 +29,8 @@ def make_company(tag: str):
         email=f"{tag.lower()}@example.com",
         password="correct-horse-battery",
     )
+    if not keep_default:
+        clear_template(company)
     return company
 
 
@@ -114,3 +124,38 @@ def test_cumulative_items_skip_archived_items_and_periods(firm, template):
         gone.save()
         labels = [i.label for i in cumulative_items(six)]
     assert labels == ["keep"]
+
+
+def test_default_has_66_items_in_three_periods():
+    assert [(name, months, len(labels)) for name, months, labels in DEFAULT_PERIODS] == [
+        ("Aylık", 1, 38),
+        ("6 Aylık", 6, 14),
+        ("12 Aylık", 12, 14),
+    ]
+    assert DEFAULT_PERIODS[0][2][0] == "Kabin içi havalandırma (fan)"
+    assert DEFAULT_PERIODS[0][2][25] == "Kuyu dibi priz ve viyen kont."
+    assert DEFAULT_PERIODS[2][2][-1] == "Fren bloğu kont."
+
+
+def test_seeding_twice_leaves_one_template(firm):
+    first = seed_default_template(firm.id)
+    second = seed_default_template(firm.id)
+    assert first.pk == second.pk
+    assert first.name == DEFAULT_TEMPLATE_NAME
+    with company_context(firm.id):
+        assert ChecklistTemplate.objects.count() == 1
+        assert ChecklistPeriod.objects.count() == 3
+        assert ChecklistTemplateItem.objects.count() == 66
+        aylik = ChecklistPeriod.objects.get(months=1)
+        assert list(aylik.items.values_list("order", flat=True))[:3] == [1, 2, 3]
+        assert [i.label for i in cumulative_items(ChecklistPeriod.objects.get(months=12))][
+            -1
+        ] == "Fren bloğu kont."
+        assert len(cumulative_items(aylik)) == 38
+
+
+def test_a_registered_firm_has_the_default_template(db):
+    firm = make_company("Fresh", keep_default=True)
+    with company_context(firm.id):
+        assert ChecklistTemplate.objects.count() == 1
+        assert ChecklistTemplateItem.objects.count() == 66
