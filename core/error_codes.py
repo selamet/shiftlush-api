@@ -35,6 +35,10 @@ class ErrorCode(models.TextChoices):
         "END_DATE_BEFORE_START_DATE",
         "End date must be after the start date",
     )
+    FINISHED_BEFORE_STARTED = (
+        "FINISHED_BEFORE_STARTED",
+        "A visit cannot finish before it started; one that crosses midnight is not supported",
+    )
     INSTALLATION_DATE_IN_FUTURE = (
         "INSTALLATION_DATE_IN_FUTURE",
         "Installation date cannot be in the future",

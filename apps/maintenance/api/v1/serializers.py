@@ -244,7 +244,7 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
         "was on the form at `template_loaded_at`. The legacy {item, ...} only "
         "corrects a visit recorded without a period.",
     )
-    # Rebound in get_fields to the firm's live periods.
+    # Rebound in get_fields to the firm's periods, archived ones included.
     checklist_period = serializers.PrimaryKeyRelatedField(
         queryset=ChecklistPeriod.objects.none(),
         required=False,
@@ -310,14 +310,13 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
             technician = cast(serializers.PrimaryKeyRelatedField[User], fields["technician"])
             technician.queryset = User.objects.filter(company_id=company_id, is_active=True)
         # Built per request: the tenant manager fixes its company when the
-        # queryset is made. Another firm's period, or an archived one, is "does
-        # not exist", the same as an id never issued.
+        # queryset is made. Another firm's period is "does not exist", the same
+        # as an id never issued. An archived one resolves: whether it was
+        # archived before the phone loaded the form is `_check_form`'s to say.
         period = cast(
             serializers.PrimaryKeyRelatedField[ChecklistPeriod], fields["checklist_period"]
         )
-        period.queryset = ChecklistPeriod.objects.filter(
-            archived_at__isnull=True, template__is_deleted=False
-        )
+        period.queryset = ChecklistPeriod.objects.filter(template__is_deleted=False)
         return fields
 
     def validate_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -354,7 +353,7 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs = super().validate(attrs)
         if self.instance is not None:
-            for name in SIGNATURE_FIELDS:
+            for name in (*SIGNATURE_FIELDS, "technician_signature_status"):
                 if name in self.initial_data:
                     raise serializers.ValidationError(
                         {
@@ -384,11 +383,19 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
                 {"technician": serializers.ErrorDetail("This field is required.", code="required")}
             )
 
+        self._check_times(attrs)
         if self.instance is None:
             self._check_form(attrs, user)
         else:
             self._check_correction(self.instance, attrs)
         return attrs
+
+    def _check_times(self, attrs: dict[str, Any]) -> None:
+        """The finish is not before the start; a visit does not cross midnight."""
+        started = attrs.get("started_at", getattr(self.instance, "started_at", None))
+        finished = attrs.get("finished_at", getattr(self.instance, "finished_at", None))
+        if started is not None and finished is not None and finished < started:
+            raise field_error("finished_at", ErrorCode.FINISHED_BEFORE_STARTED)
 
     def _check_form(self, attrs: dict[str, Any], user: User) -> None:
         """A new visit: answers to the firm's form, never the legacy fixed list.
@@ -412,7 +419,18 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
         if loaded_at is None:
             raise _required("template_loaded_at")
         # The server's clock: a phone set ahead cannot excuse items added later.
-        attrs["template_loaded_at"] = min(loaded_at, timezone.now())
+        loaded_at = min(loaded_at, timezone.now())
+        attrs["template_loaded_at"] = loaded_at
+        # A period the office archived before the phone loaded the form was not
+        # on it; one archived since was, and the visit is still recorded.
+        if period.archived_at is not None and period.archived_at <= loaded_at:
+            raise serializers.ValidationError(
+                {
+                    "checklist_period": serializers.ErrorDetail(
+                        "Invalid pk - object does not exist.", code="does_not_exist"
+                    )
+                }
+            )
         # Decision 1: the technician signs a form they recorded themselves. A
         # visit typed in by the office on their behalf carries their name only.
         if (
@@ -436,6 +454,17 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
         answers = attrs.get("items")
         if answers is not None:
             check_correction_answers(visit, answers)
+        # A completed visit is evidence of a form; the period cannot be given
+        # later, so a visit recorded without one cannot be completed. A legacy
+        # visit that has its fixed checklist rows may be.
+        if (
+            attrs.get("status") == VisitStatus.COMPLETED
+            and visit.status != VisitStatus.COMPLETED
+            and visit.checklist_period_id is None
+            and not visit.items.exists()
+            and not answers
+        ):
+            raise _required("checklist_period")
 
 
 def _required(field: str) -> serializers.ValidationError:

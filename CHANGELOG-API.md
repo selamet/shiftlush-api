@@ -741,6 +741,14 @@ carried as compatibility shims nobody will ever remove.
   Another firm's period or item is `404`. Archiving only takes an item off the
   template read and off new forms: a recorded visit keeps its copied labels and
   period name, so no edit rewrites a past visit.
+- **Maintenance visit writes, tightened** — a visit whose `finished_at` is
+  before its `started_at` is `400 FINISHED_BEFORE_STARTED` on `finished_at`
+  (it was `409 CONSTRAINT_VIOLATION`; a visit crossing midnight is not
+  supported). A `checklist_period` the office archived after `template_loaded_at`
+  is accepted on create; one archived at or before it is `400 does_not_exist`.
+  `PATCH` turning a visit recorded without a period into `completed` is
+  `400 required` on `checklist_period`, and `technician_signature_status` is
+  `400 read_only` on `PATCH`, like the building's signature fields.
 
 - **`district_id` and `province_id` on every named address read** (`BuildingRead`,
   `ComplexRead`), so a client can fill a province and district picker from a

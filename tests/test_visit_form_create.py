@@ -667,3 +667,75 @@ def test_a_form_visit_is_audited_answer_by_answer(visit_fixture):
     )
     assert entries.count() == 38
     assert {entry.user_id for entry in entries} == {owner.id}
+
+
+def test_period_archived_after_loaded_at_is_still_recorded(visit_fixture):
+    # The office drops a period while a phone holds a filled form of it.
+    company, owner, elevator, contract = visit_fixture
+    backdate_form(company)
+    monthly = periods_of(company)[1]
+    items = items_of(company, monthly)
+    loaded_at = timezone.now() - timedelta(hours=3)
+    with company_context(company.id):
+        monthly.archived_at = timezone.now() - timedelta(hours=1)
+        monthly.save()
+
+    response = api_for(owner).post(
+        URL,
+        form_body(
+            elevator,
+            contract,
+            owner,
+            monthly,
+            answers(items),
+            template_loaded_at=loaded_at.isoformat(),
+        ),
+        format="json",
+    )
+
+    assert response.status_code == 201, response.data
+
+
+def test_period_archived_before_loaded_at_is_refused(visit_fixture):
+    company, owner, elevator, contract = visit_fixture
+    monthly = periods_of(company)[1]
+    with company_context(company.id):
+        monthly.archived_at = timezone.now() - timedelta(hours=3)
+        monthly.save()
+
+    response = api_for(owner).post(
+        URL,
+        form_body(
+            elevator,
+            contract,
+            owner,
+            monthly,
+            [],
+            template_loaded_at=(timezone.now() - timedelta(hours=1)).isoformat(),
+        ),
+        format="json",
+    )
+
+    assert response.status_code == 400, response.data
+    assert error_code(response, "checklist_period") == "does_not_exist"
+
+
+def test_finish_before_start_is_a_field_error_on_create(visit_fixture):
+    company, owner, elevator, contract = visit_fixture
+    response = api_for(owner).post(
+        URL,
+        form_body(
+            elevator,
+            contract,
+            owner,
+            None,
+            status=VisitStatus.INCOMPLETE,
+            technician_signature_status="",
+            started_at="23:30:00",
+            finished_at="00:20:00",
+        ),
+        format="json",
+    )
+
+    assert response.status_code == 400, response.data
+    assert error_code(response, "finished_at") == ErrorCode.FINISHED_BEFORE_STARTED.value

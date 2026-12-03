@@ -202,3 +202,47 @@ def test_legacy_visit_can_still_be_corrected_with_item_codes(visit_fixture):
     with company_context(company.id):
         row = MaintenanceVisitItem.objects.get(visit=visit)
         assert row.item == ChecklistItem.BRAKE_SYSTEM
+
+
+def test_finish_before_start_is_a_field_error_on_patch(visit_fixture):
+    company, owner, visit_id, _items = record(
+        visit_fixture, started_at="09:00:00", finished_at="10:00:00"
+    )
+
+    response = patch(owner, visit_id, {"finished_at": "08:00:00"})
+
+    assert response.status_code == 400, response.data
+    assert error_code(response, "finished_at") == ErrorCode.FINISHED_BEFORE_STARTED.value
+
+
+def test_a_visit_without_a_period_cannot_be_completed_by_patch(visit_fixture):
+    company, owner, elevator, contract = visit_fixture
+    created = api_for(owner).post(
+        URL,
+        form_body(
+            elevator,
+            contract,
+            owner,
+            None,
+            status=VisitStatus.INCOMPLETE,
+            technician_signature_status="",
+        ),
+        format="json",
+    )
+    assert created.status_code == 201, created.data
+
+    response = patch(owner, created.data["id"], {"status": VisitStatus.COMPLETED})
+
+    assert response.status_code == 400, response.data
+    assert error_code(response, "checklist_period") == "required"
+
+
+def test_technician_signature_status_is_fixed_once_recorded(visit_fixture):
+    company, owner, visit_id, _items = record(visit_fixture)
+
+    response = patch(owner, visit_id, {"technician_signature_status": ""})
+
+    assert response.status_code == 400, response.data
+    assert error_code(response, "technician_signature_status") == "read_only"
+    with company_context(company.id):
+        assert MaintenanceVisit.objects.get(pk=visit_id).technician_signature_status == "signed"
