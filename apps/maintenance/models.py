@@ -211,3 +211,68 @@ class PlannedVisit(CompanyOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.elevator_id} / {self.period}"
+
+
+class ChecklistTemplate(CompanyOwnedModel):
+    """A firm's own maintenance form: periods of ordered items.
+
+    Spec 2026-12-03-maintenance-form-templates-design. One live template per
+    company; the periods below it (Aylik = 1 month, 6 Aylik = 6, ...) hold the
+    items, and a visit of N months also carries every shorter period's items.
+    """
+
+    name = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = "checklist_template"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company"],
+                condition=models.Q(is_deleted=False),
+                name="uq_checklist_template_company",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ChecklistPeriod(CompanyOwnedModel):
+    template = models.ForeignKey(
+        ChecklistTemplate, on_delete=models.PROTECT, related_name="periods"
+    )
+    name = models.CharField(max_length=60)
+    months = models.PositiveSmallIntegerField()
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "checklist_period"
+        ordering = ["months", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["template", "months"],
+                condition=models.Q(is_deleted=False, archived_at__isnull=True),
+                name="uq_checklist_period_months",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(months__gte=1, months__lte=60),
+                name="checklist_period_months_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class ChecklistTemplateItem(CompanyOwnedModel):
+    period = models.ForeignKey(ChecklistPeriod, on_delete=models.PROTECT, related_name="items")
+    label = models.CharField(max_length=200)
+    order = models.PositiveIntegerField()
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "checklist_template_item"
+        ordering = ["period__months", "order", "id"]
+
+    def __str__(self) -> str:
+        return self.label
