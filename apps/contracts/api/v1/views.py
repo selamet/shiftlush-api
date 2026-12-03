@@ -151,6 +151,12 @@ class ContractViewSet(TenantViewSet[Contract]):
     @extend_schema(request=None, responses={200: ContractReadSerializer})
     @action(detail=True, methods=["post"])
     def activate(self, request: Request, pk: str | None = None) -> Response:
+        """Activate a draft contract.
+
+        Moves a `draft` contract to `active`, which is what lets a maintenance
+        visit be recorded against it. Any other status is a 422
+        `CONTRACT_NOT_DRAFT`.
+        """
         contract = services.activate(contract=self.get_object())
         return Response(self.get_serializer(contract).data)
 

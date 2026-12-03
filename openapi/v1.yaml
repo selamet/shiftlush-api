@@ -1199,11 +1199,11 @@ paths:
     post:
       operationId: contracts_activate_create
       description: |-
-        CRUD over a company-owned model.
+        Activate a draft contract.
 
-        PUT is not routed: partial update is the only update verb. A full replace
-        means the client has to send every field it does not want cleared, and the
-        moment the model grows a column, old clients start wiping it.
+        Moves a `draft` contract to `active`, which is what lets a maintenance
+        visit be recorded against it. Any other status is a 422
+        `CONTRACT_NOT_DRAFT`.
       parameters:
       - in: path
         name: id

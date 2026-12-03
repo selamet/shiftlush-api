@@ -133,10 +133,13 @@ def test_technician_and_accountant_cannot_activate(firm, role):
 
 def test_a_visit_is_accepted_once_the_contract_is_active(firm):
     _, owner, elevator, contract = firm
-    client = api_for(owner)
-    client.credentials(
-        HTTP_AUTHORIZATION=f"Bearer {issue_tokens(owner).access}", HTTP_IDEMPOTENCY_KEY="k-1"
-    )
+    token = issue_tokens(owner).access
+
+    def client_with_key(key: str) -> APIClient:
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}", HTTP_IDEMPOTENCY_KEY=key)
+        return client
+
     payload = {
         "elevator": str(elevator.id),
         "contract": str(contract.id),
@@ -146,13 +149,17 @@ def test_a_visit_is_accepted_once_the_contract_is_active(firm):
         "signature_status": "not_present",
     }
 
-    before = client.post(reverse("maintenance-visit-list"), payload, format="json")
+    before = client_with_key("k-before").post(
+        reverse("maintenance-visit-list"), payload, format="json"
+    )
     assert before.status_code == 422, before.data
     assert before.data["error"]["code"] == ErrorCode.NO_ACTIVE_CONTRACT_FOR_ELEVATOR.value
 
     assert activate(owner, contract).status_code == 200
 
-    after = client.post(reverse("maintenance-visit-list"), payload, format="json")
+    after = client_with_key("k-after").post(
+        reverse("maintenance-visit-list"), payload, format="json"
+    )
     assert after.status_code == 201, after.data
 
 
