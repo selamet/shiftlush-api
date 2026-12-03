@@ -10,7 +10,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
 from apps.elevators.models import Elevator
-from apps.maintenance.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
+from apps.maintenance.data.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
 from apps.maintenance.models import (
     ChecklistPeriod,
     ChecklistTemplate,

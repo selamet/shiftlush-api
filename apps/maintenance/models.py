@@ -11,6 +11,8 @@ from __future__ import annotations
 from django.db import models
 
 from apps.elevators.models import DriveType
+from apps.maintenance.data.legacy_labels import LEGACY_LABELS as LEGACY_LABELS
+from apps.maintenance.data.legacy_labels import LEGACY_SECTION as LEGACY_SECTION
 from core.models import CompanyOwnedModel
 
 
@@ -41,28 +43,6 @@ class ChecklistItem(models.TextChoices):
 
 #: Section a legacy (fixed-enum) answer is filed under, and the Turkish label
 #: each enum value carried on screen, in enum order (order = position, 1-based).
-#: Migration 0008 keeps its own frozen copy of these.
-LEGACY_SECTION = "Bakım"
-LEGACY_LABELS: dict[str, str] = {
-    "brake_system": "Fren sistemi",
-    "hoisting_ropes": "Halatlar ve kablolar",
-    "landing_doors": "Kat kapıları ve kilitleri",
-    "car_door_safety_edge": "Kabin kapısı ve fotosel/güvenlik kenarı",
-    "limit_switches": "Limit şalterleri",
-    "guide_rail_lubrication": "Ray yağlaması",
-    "car_lighting": "Kabin aydınlatması",
-    "emergency_lighting": "Acil aydınlatma",
-    "emergency_alarm_intercom": "Acil alarm / interkom",
-    "control_panel_buttons": "Kumanda paneli ve çağrı butonları",
-    "leveling_accuracy": "Kat seviyeleme hassasiyeti",
-    "overload_device": "Aşırı yük sensörü",
-    "automatic_rescue_device": "Otomatik kurtarma (ARD) testi",
-    "pit_condition": "Kuyu dibi durumu ve temizliği",
-    "machine_room_condition": "Makine dairesi durumu ve havalandırma",
-    "earthing_grounding": "Topraklama",
-}
-
-
 class ChecklistResult(models.TextChoices):
     OK = "ok", "OK"
     ATTENTION_NEEDED = "attention_needed", "Attention needed"

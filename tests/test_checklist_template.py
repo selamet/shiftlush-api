@@ -6,7 +6,7 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.maintenance.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
+from apps.maintenance.data.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
 from apps.maintenance.models import ChecklistPeriod, ChecklistTemplate, ChecklistTemplateItem
 from apps.maintenance.templates import cumulative_items, seed_default_template
 from apps.users.services import register_company

@@ -9,7 +9,7 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
-from apps.maintenance.default_template import DEFAULT_PERIODS
+from apps.maintenance.data.default_template import DEFAULT_PERIODS
 from apps.users.services import register_company
 
 BEFORE = ("maintenance", "0005_checklist_template")
