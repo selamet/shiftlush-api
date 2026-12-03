@@ -723,6 +723,23 @@ carried as compatibility shims nobody will ever remove.
   answer `404` for a visit outside that scope and `503 SERVICE_UNAVAILABLE`
   where the renderer is not installed. The form carries the visit's notes, so
   the portal reads them there although its JSON read leaves them out.
+- **Editing the firm's maintenance form** — owner and admin only (`403` for
+  anyone else; everybody who fills a visit still reads it). All under
+  `/maintenance/checklist-template/`:
+  `POST periods/` `{name, months}` (`201`; `400 CHECKLIST_PERIOD_MONTHS_TAKEN`
+  when a live period already has those months);
+  `PATCH periods/{id}/` `{name?, months?}` (a rename always works; changing
+  `months` is `409 RECORD_IN_USE` once any visit used the period);
+  `POST periods/{id}/archive/` (`409 RECORD_IN_USE` while it has live items;
+  archiving an archived period answers `200` again);
+  `POST periods/{id}/reorder/` `{item_ids}` (exactly the period's live items,
+  each once, else `400 CHECKLIST_REORDER_MISMATCH`; rewrites their order 1..n);
+  `POST items/` `{period, label}` (`201`, appended after every item the period
+  ever had);
+  `PATCH items/{id}/` `{label}`; `POST items/{id}/archive/` (idempotent).
+  Another firm's period or item is `404`. Archiving only takes an item off the
+  template read and off new forms: a recorded visit keeps its copied labels and
+  period name, so no edit rewrites a past visit.
 
 - **`district_id` and `province_id` on every named address read** (`BuildingRead`,
   `ComplexRead`), so a client can fill a province and district picker from a

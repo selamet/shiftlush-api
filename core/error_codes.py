@@ -52,6 +52,14 @@ class ErrorCode(models.TextChoices):
         "CHECKLIST_ITEM_NOT_IN_PERIOD",
         "The answered item is not on the form of the visit's period",
     )
+    CHECKLIST_PERIOD_MONTHS_TAKEN = (
+        "CHECKLIST_PERIOD_MONTHS_TAKEN",
+        "The form already has a live period of that many months",
+    )
+    CHECKLIST_REORDER_MISMATCH = (
+        "CHECKLIST_REORDER_MISMATCH",
+        "The list must name each live item of the period exactly once",
+    )
 
     # Conflict --------------------------------------------------------------
     RECORD_IN_USE = "RECORD_IN_USE", "Record is referenced by other records"
