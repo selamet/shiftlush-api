@@ -35,6 +35,10 @@ class ErrorCode(models.TextChoices):
         "END_DATE_BEFORE_START_DATE",
         "End date must be after the start date",
     )
+    FINISHED_BEFORE_STARTED = (
+        "FINISHED_BEFORE_STARTED",
+        "A visit cannot finish before it started; one that crosses midnight is not supported",
+    )
     INSTALLATION_DATE_IN_FUTURE = (
         "INSTALLATION_DATE_IN_FUTURE",
         "Installation date cannot be in the future",
@@ -44,6 +48,26 @@ class ErrorCode(models.TextChoices):
         "A planned visit's day must fall inside its month",
     )
     PLANNED_DATE_IN_PAST = "PLANNED_DATE_IN_PAST", "A visit cannot be planned for a past day"
+    CHECKLIST_INCOMPLETE = (
+        "CHECKLIST_INCOMPLETE",
+        "A completed visit answers every item its period listed when the form was loaded",
+    )
+    CHECKLIST_ITEM_NOT_IN_PERIOD = (
+        "CHECKLIST_ITEM_NOT_IN_PERIOD",
+        "The answered item is not on the form of the visit's period",
+    )
+    CHECKLIST_PERIOD_MONTHS_TAKEN = (
+        "CHECKLIST_PERIOD_MONTHS_TAKEN",
+        "The form already has a live period of that many months",
+    )
+    CHECKLIST_LAST_PERIOD = (
+        "CHECKLIST_LAST_PERIOD",
+        "The form needs at least one live period, so the last one cannot be archived",
+    )
+    CHECKLIST_REORDER_MISMATCH = (
+        "CHECKLIST_REORDER_MISMATCH",
+        "The list must name each live item of the period exactly once",
+    )
 
     # Conflict --------------------------------------------------------------
     RECORD_IN_USE = "RECORD_IN_USE", "Record is referenced by other records"

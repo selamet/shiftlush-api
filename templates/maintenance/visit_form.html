@@ -1,0 +1,131 @@
+{% load email_format report_labels %}{% comment %}
+The visit's A4 form, laid out like the paper one: header, sections in two
+columns with an Evet / Hayır / İlg. yok box per row, risk analysis, parts,
+notes and two signature boxes. It prints what the visit recorded (each answer
+keeps its own question and section) and whichever company the visit belongs to.
+{% endcomment %}<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <title>Bakım Formu {{ visit.visit_date|tr_date }}</title>
+    <style>
+      @page { size: A4; margin: 10mm 10mm; }
+      body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; font-size: 7.5pt; color: #16171c; }
+      .accent { color: #1d4e89; }
+      table { border-collapse: collapse; }
+      .head { width: 100%; }
+      .head td { vertical-align: top; padding: 0; }
+      .head .right { width: 62mm; font-size: 8pt; }
+      .head .right td { padding: 0.6mm 0; }
+      .logo { max-height: 14mm; max-width: 40mm; }
+      h1 { font-size: 14pt; margin: 0; color: #1d4e89; }
+      .contact { margin-top: 1mm; font-size: 8pt; }
+      .line { border-bottom: 0.5pt dotted #16171c; }
+      .box { display: inline-block; width: 3.2mm; height: 3.2mm; border: 0.6pt solid #1d4e89; text-align: center; line-height: 3.2mm; font-size: 7pt; vertical-align: middle; }
+      .customer { margin: 2.5mm 0 2mm 0; font-size: 9pt; }
+      .columns { column-count: 2; column-gap: 4mm; }
+      .section { border: 0.8pt solid #1d4e89; border-radius: 1.5mm; padding: 1mm; margin-bottom: 2mm; break-inside: avoid; }
+      .section h3 { margin: 0 0 0.8mm 0; font-size: 8pt; color: #1d4e89; }
+      .section table { width: 100%; }
+      .section th { font-size: 6pt; color: #b3261e; width: 8.5mm; text-align: center; padding-bottom: 0.5mm; }
+      .section th.q { width: auto; }
+      .row td { border-top: 0.4pt solid #cfd3da; padding: 0.7mm 0.6mm; vertical-align: middle; }
+      .row td.q { padding-left: 1mm; }
+      .row td.m { text-align: center; }
+      .note { color: #5a5f6b; font-size: 6.5pt; }
+      .attention td.q { font-weight: bold; }
+      .panel { border: 0.8pt solid #1d4e89; border-radius: 1.5mm; padding: 1.5mm 2mm; margin-top: 2mm; break-inside: avoid; }
+      .panel h4 { margin: 0 0 1mm 0; font-size: 7.5pt; color: #b3261e; text-transform: uppercase; }
+      .text { white-space: pre-wrap; font-size: 8pt; min-height: 12mm; }
+      .pair { width: 100%; table-layout: fixed; margin-top: 2mm; break-inside: avoid; }
+      .pair td { vertical-align: top; padding: 0; }
+      .pair td + td { padding-left: 2mm; }
+      .pair .panel { margin-top: 0; min-height: 28mm; }
+      .signature { max-height: 16mm; max-width: 55mm; }
+      .who { margin-top: 1mm; font-size: 8pt; }
+      .amended { margin-top: 1.5mm; font-size: 7pt; color: #b3261e; }
+    </style>
+  </head>
+  <body>
+    <table class="head">
+      <tr>
+        <td>
+          {% with logo=images|image:company.logo_id %}{% if logo %}<img class="logo" src="{{ logo }}" alt=""><br>{% endif %}{% endwith %}
+          <h1>{{ company.display_name }}</h1>
+          <div><strong>{{ company.legal_name }}</strong></div>
+          <div class="contact">{% if company.phone %}Tel: {{ company.phone }}{% endif %}{% if company_address %}{% if company.phone %} · {% endif %}{{ company_address }}{% endif %}</div>
+        </td>
+        <td class="right">
+          <table style="width: 100%">
+            {% if visit.period_name %}<tr><td class="accent">Bakım türü</td><td class="line">{{ visit.period_name }}</td></tr>{% endif %}
+            <tr><td class="accent">Tarih</td><td class="line">{{ visit.visit_date|tr_date }}</td></tr>
+            <tr><td class="accent">Başlama saati</td><td class="line">{% if visit.started_at %}{{ visit.started_at|time:"H:i" }}{% endif %}</td></tr>
+            <tr><td class="accent">Bitiş saati</td><td class="line">{% if visit.finished_at %}{{ visit.finished_at|time:"H:i" }}{% endif %}</td></tr>
+            <tr><td colspan="2" style="padding-top: 1.5mm">
+              <span class="accent">Elektrikli</span> <span class="box">{% if electric %}X{% endif %}</span>
+              &nbsp; <span class="accent">Hidrolik</span> <span class="box">{% if hydraulic %}X{% endif %}</span>
+            </td></tr>
+            <tr><td class="accent">Asansör seri no</td><td class="line">{{ visit.serial_number }}</td></tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <div class="customer"><span class="accent">MÜŞTERİ:</span> <strong>{{ customer_name }}</strong> · {{ building_name }}{% if lift_name %} · {{ lift_name }}{% endif %}</div>
+
+    <div class="columns">
+      {% for section in sections %}
+        <div class="section">
+          <h3>{{ section.name }}</h3>
+          <table>
+            <tr><th class="q"></th><th>EVET</th><th>HAYIR</th><th>İLG. YOK</th></tr>
+            {% for row in section.rows %}
+              <tr class="row{% if row.result == 'attention_needed' %} attention{% endif %}">
+                <td class="q">{{ row.label }}{% if row.note %}<div class="note">{{ row.note }}</div>{% endif %}</td>
+                <td class="m">{% if row.result == "ok" %}<span class="box" data-mark="ok">X</span>{% else %}<span class="box"></span>{% endif %}</td>
+                <td class="m">{% if row.result == "attention_needed" %}<span class="box" data-mark="attention_needed">X</span>{% else %}<span class="box"></span>{% endif %}</td>
+                <td class="m">{% if row.result == "not_applicable" %}<span class="box" data-mark="not_applicable">X</span>{% else %}<span class="box"></span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </table>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="panel">
+      <h4>Risk analizi, ek bilgi ve açıklamalar</h4>
+      <div class="text">{{ visit.risk_notes }}</div>
+    </div>
+
+    <table class="pair">
+      <tr>
+        <td><div class="panel"><h4>Değişen parçalar</h4><div class="text">{{ visit.parts_replaced }}</div></div></td>
+        <td><div class="panel"><h4>Düşünce ve notlar</h4><div class="text">{{ visit.work_notes }}</div></div></td>
+      </tr>
+    </table>
+
+    <table class="pair">
+      <tr>
+        <td>
+          <div class="panel">
+            <h4>Bakım yapan yetkili</h4>
+            {% with sign=images|image:technician_signature_id %}{% if visit.technician_signature_status == "signed" and sign %}<img class="signature" src="{{ sign }}" alt="">{% endif %}{% endwith %}
+            <div class="who">{{ technician_name }}</div>
+          </div>
+        </td>
+        <td>
+          <div class="panel">
+            <h4>Tesis sahibi/yetkili</h4>
+            {% if signed %}
+              {% with sign=images|image:building_signature_id %}{% if sign %}<img class="signature" src="{{ sign }}" alt="">{% endif %}{% endwith %}
+              <div class="who">{{ visit.signer_name }}{% if visit.signer_role %} ({{ visit.signer_role|label:"roles" }}){% endif %}{% if visit.signed_at %}, {{ visit.signed_at|tr_date }}{% endif %}</div>
+            {% elif visit.signature_status == "not_present" %}<div class="who">Binada kimse yoktu</div>
+            {% elif visit.signature_status == "declined" %}<div class="who">İmzalamayı reddetti</div>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+    </table>
+    {% if visit.amended_after_signature %}<div class="amended">Bu form imzadan sonra düzeltildi.</div>{% endif %}
+  </body>
+</html>

@@ -9,6 +9,7 @@ import django_filters
 from django.core.validators import RegexValidator
 from django.db import transaction
 from django.db.models import Count, Q, QuerySet
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, serializers, status
@@ -19,7 +20,7 @@ from rest_framework.serializers import BaseSerializer
 from rest_framework.viewsets import GenericViewSet
 
 from apps.companies.models import Company
-from apps.maintenance import services
+from apps.maintenance import documents, services
 from apps.maintenance.api.v1.serializers import (
     BulkAssignResultSerializer,
     BulkAssignSerializer,
@@ -32,6 +33,7 @@ from apps.maintenance.api.v1.serializers import (
     RouteSerializer,
     SetChecklistSerializer,
     TechnicianOptionSerializer,
+    check_correction_answers,
 )
 from apps.maintenance.models import (
     MaintenanceVisit,
@@ -95,17 +97,27 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
     def get_base_queryset(self) -> QuerySet[MaintenanceVisit]:
         return with_signature(
             MaintenanceVisit.objects.select_related(
-                "elevator", "contract", "technician"
+                "elevator__building__customer",
+                "contract",
+                "technician",
+                "company__neighborhood__district__province",
             ).prefetch_related("items")
         )
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"], url_path="form.pdf", url_name="form-pdf")
+    def form_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """The visit's A4 form, rendered on request. `503` where the renderer is missing."""
+        return documents.form_pdf_response(self.get_object())
 
     def perform_create(self, serializer: BaseSerializer[MaintenanceVisit]) -> None:
         elevator = serializer.validated_data["elevator"]
         contract = serializer.validated_data["contract"]
         services.ensure_active_contract(elevator=elevator, contract=contract)
         super().perform_create(serializer)
-        services.recalculate_next_maintenance(elevator)
         assert isinstance(serializer.instance, MaintenanceVisit)
+        services.fill_lift_details(serializer.instance, editor=authenticated_user(self.request))
+        services.recalculate_next_maintenance(elevator)
         services.sync_plan_for_visit(serializer.instance)
 
     def perform_update(self, serializer: BaseSerializer[MaintenanceVisit]) -> None:
@@ -205,7 +217,10 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
 
     @action(detail=True, methods=["post"], url_path="set-checklist")
     def set_checklist(self, request: Request, pk: str | None = None) -> Response:
-        """Replace this visit's checklist rows with exactly what is sent.
+        """Correct this visit's checklist.
+
+        A legacy visit's rows are replaced with exactly what is sent; a visit
+        recorded on the firm's form has the answers named updated in place.
 
         A second call, matching how Contract's elevators are managed via
         add-elevators rather than nested inside the contract payload - see
@@ -215,6 +230,7 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
         visit = self.get_object()
         form = SetChecklistSerializer(data=request.data)
         form.is_valid(raise_exception=True)
+        check_correction_answers(visit, form.validated_data["items"])
         services.set_checklist(visit=visit, items=form.validated_data["items"])
         visit.updated_by = authenticated_user(request)
         # A new checklist is an edit like any other: the building signed for

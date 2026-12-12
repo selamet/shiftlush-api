@@ -18,33 +18,48 @@ from __future__ import annotations
 import calendar
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import NotRequired, TypedDict
+from typing import NotRequired, TypedDict, cast
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.contracts.models import Contract, ContractElevator, ContractStatus
 from apps.elevators.models import Elevator
 from apps.maintenance.models import (
+    LEGACY_LABELS,
+    LEGACY_SECTION,
+    ChecklistPeriod,
+    ChecklistTemplateItem,
     MaintenanceVisit,
     MaintenanceVisitItem,
     PlannedVisit,
     PlannedVisitStatus,
     VisitStatus,
 )
+from apps.maintenance.templates import FORM_ORDER
 from apps.notifications.models import Notification, NotificationKind
 from apps.notifications.services import notify
 from apps.users.models import Role, User, UserCustomer
+from core.audit import bulk_create_audited
 from core.error_codes import ErrorCode
-from core.exceptions import BusinessRuleError
+from core.exceptions import BusinessRuleError, field_error
 from core.scheduling import local_today
 
 
 class ChecklistEntry(TypedDict):
     item: str
+    result: str
+    note: NotRequired[str | None]
+
+
+class FormAnswer(TypedDict):
+    """One answer to the firm's own form, as the write serializer validated it."""
+
+    template_item: ChecklistTemplateItem
     result: str
     note: NotRequired[str | None]
 
@@ -106,26 +121,170 @@ def refresh_planned_due_dates(elevator: Elevator, *, today: date | None = None) 
 
 @transaction.atomic
 def set_checklist(
-    *, visit: MaintenanceVisit, items: list[ChecklistEntry]
+    *, visit: MaintenanceVisit, items: Sequence[ChecklistEntry | FormAnswer]
 ) -> list[MaintenanceVisitItem]:
-    """Replace the visit's checklist rows with exactly this set.
+    """Correct the visit's checklist: replace a legacy visit's rows, amend a form's.
 
-    Closing the old rows and opening new ones, the same shape
-    apps.contracts.services already uses for renew()/terminate() - not an
-    in-place update, so a soft-deleted row still tells the truth about what
-    it originally said.
+    A visit recorded on the firm's form is amended in place
+    (`update_form_answers`). A legacy visit (no period) keeps the rows closed
+    and reopened, the same shape apps.contracts.services already uses for
+    renew()/terminate() - not an in-place update, so a soft-deleted row still
+    tells the truth about what it originally said.
     """
+    if visit.checklist_period_id is not None:
+        update_form_answers(visit=visit, answers=cast("list[FormAnswer]", list(items)))
+        return list(visit.items.all())
+    if any("template_item" in entry for entry in items):
+        # A legacy visit has no form its answers could belong to.
+        raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+    entries = cast("list[ChecklistEntry]", list(items))
     visit.items.all().delete()
     return [
         MaintenanceVisitItem.objects.create(
             company_id=visit.company_id,
             visit=visit,
             item=entry["item"],
+            label=LEGACY_LABELS[entry["item"]],
+            section=LEGACY_SECTION,
+            order=list(LEGACY_LABELS).index(entry["item"]) + 1,
             result=entry["result"],
             note=entry.get("note") or "",
         )
-        for entry in items
+        for entry in entries
     ]
+
+
+@transaction.atomic
+def update_form_answers(*, visit: MaintenanceVisit, answers: list[FormAnswer]) -> None:
+    """Correct the answers of a visit recorded on the firm's form, in place.
+
+    Spec 2026-12-03-maintenance-form-templates-design, decision 2 after the
+    builder check. Each answer names an item the visit already has a row for
+    (`CHECKLIST_ITEM_NOT_IN_PERIOD` otherwise, which also covers an item added
+    to the form since). Only `result` and `note` change; the copied label,
+    section and order stay as recorded, and an item archived since can still be
+    corrected. Rows are never removed, so a completed visit stays complete.
+    Each changed row is saved on its own so it is audited like any edit;
+    corrections are rare and small.
+    """
+    rows = {row.template_item_id: row for row in visit.items.filter(template_item__isnull=False)}
+    if any(answer["template_item"].pk not in rows for answer in answers):
+        raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+    for answer in answers:
+        row = rows[answer["template_item"].pk]
+        note = answer.get("note") or ""
+        if (row.result, row.note) == (answer["result"], note):
+            continue
+        row.result = answer["result"]
+        row.note = note
+        row.save(update_fields=["result", "note", "updated_at"])
+
+
+def _form_as_loaded(period: ChecklistPeriod, loaded_at: datetime) -> list[ChecklistTemplateItem]:
+    """The items the form of `period` may be answered with, given when it was loaded.
+
+    Today's cumulative set (`cumulative_items`), plus what was on the form then
+    and has been archived since: an item archived after `loaded_at`, or any
+    live-then item of a period archived after it. Items added since are in it
+    too; they are allowed, not required. One query, in form order.
+    """
+    return list(
+        ChecklistTemplateItem.objects.filter(
+            period__template_id=period.template_id,
+            period__months__lte=period.months,
+            period__is_deleted=False,
+        )
+        .filter(Q(period__archived_at__isnull=True) | Q(period__archived_at__gt=loaded_at))
+        .filter(Q(archived_at__isnull=True) | Q(archived_at__gt=loaded_at))
+        .select_related("period")
+        .order_by(*FORM_ORDER)
+    )
+
+
+def record_form_answers(
+    *,
+    visit: MaintenanceVisit,
+    period: ChecklistPeriod,
+    answers: list[FormAnswer],
+    loaded_at: datetime,
+    completed: bool,
+) -> None:
+    """Record a new visit's answers to the firm's form, checked against it as loaded.
+
+    Spec 2026-12-03-maintenance-form-templates-design ("API"). `loaded_at` is the
+    moment the device fetched the form (the template response's `loaded_at`,
+    echoed back), so a phone that sat offline while the office edited the form
+    is judged by the form it showed:
+
+    - every answer is to an item that form listed (`CHECKLIST_ITEM_NOT_IN_PERIOD`
+      otherwise), which also keeps out another period's items;
+    - a completed visit answers every item still live that existed by then
+      (`CHECKLIST_INCOMPLETE` otherwise). Items added later are not required.
+
+    Each row copies the item's label, its period's name as the section, and its
+    position on the form the phone showed (items added since come after it), so
+    a later edit of the template never rewrites what the visit said. A fixed
+    number of queries however long the form: one read, one insert of the rows,
+    one of their audit entries. Called inside the visit's transaction; a
+    refusal rolls the visit back with it.
+    """
+    on_form = _form_as_loaded(period, loaded_at)
+    by_id = {item.pk: item for item in on_form}
+    if any(answer["template_item"].pk not in by_id for answer in answers):
+        raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+
+    seen = [item for item in on_form if item.created_at <= loaded_at]
+    if completed:
+        answered = {answer["template_item"].pk for answer in answers}
+        # cumulative_items(period) as of loaded_at: live items of live periods.
+        required = (
+            item.pk for item in seen if item.archived_at is None and item.period.archived_at is None
+        )
+        if any(pk not in answered for pk in required):
+            raise field_error("items", ErrorCode.CHECKLIST_INCOMPLETE)
+
+    unseen = [item for item in on_form if item.created_at > loaded_at]
+    position = {item.pk: index for index, item in enumerate([*seen, *unseen], start=1)}
+    rows = []
+    for answer in answers:
+        item = by_id[answer["template_item"].pk]
+        rows.append(
+            MaintenanceVisitItem(
+                company_id=visit.company_id,
+                visit=visit,
+                template_item=item,
+                label=item.label,
+                section=item.period.name,
+                order=position[item.pk],
+                result=answer["result"],
+                note=answer.get("note") or "",
+            )
+        )
+    bulk_create_audited(MaintenanceVisitItem, rows)
+    if visit.period_name != period.name:
+        visit.period_name = period.name
+        visit.save(update_fields=["period_name", "updated_at"])
+
+
+def fill_lift_details(visit: MaintenanceVisit, *, editor: User) -> None:
+    """Write the visit's drive type and serial number onto a lift that has none.
+
+    Decision 5 of the form design: the technician reads them off the lift, and
+    a blank on the lift's own record is filled from the form. A value the lift
+    already has is never overwritten; the visit keeps its own copy either way.
+    """
+    elevator = visit.elevator
+    changed: list[str] = [
+        name
+        for name in ("drive_type", "serial_number")
+        if not getattr(elevator, name) and getattr(visit, name)
+    ]
+    if not changed:
+        return
+    for name in changed:
+        setattr(elevator, name, getattr(visit, name))
+    elevator.updated_by = editor
+    elevator.save(update_fields=[*changed, "updated_by", "updated_at"])
 
 
 # ---------------------------------------------------------------------------

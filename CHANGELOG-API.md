@@ -685,6 +685,71 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **The firm's maintenance form and every answer by its label** (GH-169).
+  - `GET /maintenance/checklist-template/` returns the firm's template (`id`,
+    `name`, `loaded_at`, `periods[]` with `id`, `name`, `months`, `items[]` with
+    `id`, `label`, `order`): live periods and items only, in form order. A firm
+    without one is given the default form rather than a 404. With
+    `?elevator=<id>` it also carries `suggested_period` (a period id) and
+    `periodic_history` (false when the lift has no completed periodic visit,
+    so the suggestion is only the shortest period). Owner, admin, operations
+    and technician read it; accounting gets 403.
+  - A visit read item is now `{id, template_item, label, section, order, item,
+    result, note}`; the portal's is `{label, section, order, item, result}`.
+    **`item` is deprecated and nullable**: it is `null` for answers to the
+    firm's own form. Read `label`. It is removed after one release.
+  - A visit read gains `checklist_period`, `period_name`, `started_at`,
+    `finished_at`, `risk_notes`, `drive_type`, `serial_number`,
+    `technician_signature_status` and `technician_signature_state`
+    (`signed`, `pending` or `none`).
+  - The monthly report's attention lines print the question's label followed by
+    `: Hayır`.
+- `AttachmentCategory` grew `technician_signature`: one PNG up to 200 KB per
+  visit, accepted only when the visit's `technician_signature_status` is
+  `signed` (`409 SIGNATURE_NOT_EXPECTED` otherwise, `409 SIGNATURE_EXISTS` for a
+  second) and never deleted (`409 SIGNATURE_CANNOT_BE_DELETED`). It lives beside
+  the building's signature, not instead of it.
+- The portal's visit read gains `technician_signature` (a file, or null), and
+  the portal may download it.
+- **`GET /maintenance-visits/{id}/form.pdf` and `GET /portal/visits/{id}/form.pdf`**
+  — the visit's A4 form as `application/pdf` (`Content-Disposition: inline;
+  filename="bakim-foyu-<registration number or id>-<date>.pdf"`), laid out like
+  the paper form: the firm's header from the company record, date, times, drive
+  type and serial number, every answer with its Evet / Hayır / İlg. yok mark,
+  risk notes, parts, notes and both signatures. Rendered on request from what
+  the visit recorded, so editing the firm's template never changes a past form.
+  The office route follows the visit read (a technician only gets visits they
+  can already see); the portal route is scoped to the contact's customer. Both
+  answer `404` for a visit outside that scope and `503 SERVICE_UNAVAILABLE`
+  where the renderer is not installed. The form carries the visit's notes, so
+  the portal reads them there although its JSON read leaves them out.
+- **Editing the firm's maintenance form** — owner and admin only (`403` for
+  anyone else; everybody who fills a visit still reads it). All under
+  `/maintenance/checklist-template/`:
+  `POST periods/` `{name, months}` (`201`; `400 CHECKLIST_PERIOD_MONTHS_TAKEN`
+  when a live period already has those months);
+  `PATCH periods/{id}/` `{name?, months?}` (a rename always works; changing
+  `months` is `409 RECORD_IN_USE` once any visit used the period);
+  `POST periods/{id}/archive/` (`409 RECORD_IN_USE` while it has live items;
+  `400 CHECKLIST_LAST_PERIOD` for the form's last live period;
+  archiving an archived period answers `200` again);
+  `POST periods/{id}/reorder/` `{item_ids}` (exactly the period's live items,
+  each once, else `400 CHECKLIST_REORDER_MISMATCH`; rewrites their order 1..n);
+  `POST items/` `{period, label}` (`201`, appended after every item the period
+  ever had);
+  `PATCH items/{id}/` `{label}`; `POST items/{id}/archive/` (idempotent).
+  Another firm's period or item is `404`. Archiving only takes an item off the
+  template read and off new forms: a recorded visit keeps its copied labels and
+  period name, so no edit rewrites a past visit.
+- **Maintenance visit writes, tightened** — a visit whose `finished_at` is
+  before its `started_at` is `400 FINISHED_BEFORE_STARTED` on `finished_at`
+  (it was `409 CONSTRAINT_VIOLATION`; a visit crossing midnight is not
+  supported). A `checklist_period` the office archived after `template_loaded_at`
+  is accepted on create; one archived at or before it is `400 does_not_exist`.
+  `PATCH` turning a visit recorded without a period into `completed` is
+  `400 required` on `checklist_period`, and `technician_signature_status` is
+  `400 read_only` on `PATCH`, like the building's signature fields.
+
 - **`district_id` and `province_id` on every named address read** (`BuildingRead`,
   `ComplexRead`), so a client can fill a province and district picker from a
   record. Both are null when the record has no neighbourhood.
@@ -769,6 +834,49 @@ carried as compatibility shims nobody will ever remove.
   person is signed in on.
 
 ### Changed since the first draft
+
+- **Breaking: a visit is created on the firm's form; `item` is refused on
+  create** (GH-169).
+  - `POST /maintenance-visits/` takes `checklist_period` (one of the firm's
+    live periods; another firm's or an archived one is `does_not_exist`),
+    `template_loaded_at` (required with a period: echo the template's
+    `loaded_at`; a time ahead of the server's counts as now), `started_at`,
+    `finished_at`, `risk_notes`, `drive_type`, `serial_number` and
+    `technician_signature_status`.
+  - `items` on create are `{template_item, result, note}`. An answer with the
+    legacy `item` key is `400` with code `legacy_item` on `items`; answers sent
+    without `checklist_period` are `400 required` on `checklist_period`.
+  - A `completed` visit must carry `checklist_period` (`400 required`
+    otherwise); `incomplete` and `access_denied` may leave it out (decision 7).
+    An unknown or another firm's `template_item` is `400 does_not_exist` on
+    `items.template_item`.
+  - An answer to an item that was not on the period's form when it was loaded
+    (another period's, or archived before `template_loaded_at`) is
+    `400 CHECKLIST_ITEM_NOT_IN_PERIOD`. A `completed` visit that leaves out an
+    item that was live at `template_loaded_at` is `400 CHECKLIST_INCOMPLETE`;
+    items added since are not required, and answers to items archived since
+    are accepted. `incomplete` and `access_denied` visits may answer part of
+    the form, or send no period at all.
+  - The server copies each answer's label, section (the period's name) and
+    order onto the visit, and sets `period_name`.
+  - A `completed` visit with a period recorded by the technician named on it
+    needs `technician_signature_status: "signed"` (`400 required`). A visit the
+    office records for a technician does not.
+  - The lift's `drive_type` and `serial_number` are filled from the visit when
+    the lift has none; a value the lift already has is never overwritten.
+  - Correcting a recorded visit (`PATCH` or `POST .../set-checklist/`): a
+    visit with a period takes `{template_item, result, note}` answers and
+    updates those rows in place; the copied label, section and order never
+    change, and answers to items archived since can still be corrected. An
+    item the visit has no answer for is `400 CHECKLIST_ITEM_NOT_IN_PERIOD`.
+    `item` is refused on a visit with a period (`400 legacy_item`) and
+    `template_item` on a legacy visit; legacy visits are still corrected with
+    `item` and replaced as a set. `checklist_period` and `template_loaded_at`
+    in a `PATCH` are `400 read_only`; a wrong period is fixed by deleting the
+    visit and recording it again. `set-checklist` now takes the same answers
+    as the visit (`template_item` or `item`).
+  - Made in place because v1 is not frozen; the web form moves to the
+    template in the same release.
 
 - **A draft contract can be activated.** `POST /contracts/{id}/activate/`
   (owner, admin, operations) moves a `draft` contract to `active` and returns

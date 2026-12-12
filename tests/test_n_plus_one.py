@@ -32,8 +32,10 @@ from apps.properties.models import Building, BuildingType
 from apps.users.models import User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
+from tests import test_maintenance_visits
 
 PASSWORD = "correct-horse-battery"
+visit_fixture = test_maintenance_visits.visit_fixture
 TODAY = date.today()
 
 
@@ -222,4 +224,42 @@ class TestTheCustomerListStaysFlat:
             f"The customer list costs {len(one_row)} queries for one customer and "
             f"{len(three_rows)} for three. A list whose cost depends on its length is "
             f"the N+1 in section 8.8."
+        )
+
+
+class TestTheVisitListStaysFlat:
+    """Visits recorded on the firm's form carry their answers, template link included."""
+
+    def test_visit_list_query_count_is_flat(self, visit_fixture):
+        from tests.test_maintenance_technician import api_for as visit_api
+        from tests.test_visit_form_create import (
+            URL,
+            answers,
+            form_body,
+            items_of,
+            periods_of,
+        )
+
+        company, owner, elevator, contract = visit_fixture
+        monthly = periods_of(company)[1]
+        items = items_of(company, monthly)
+        client = api_for(owner)
+
+        def record() -> None:
+            payload = form_body(elevator, contract, owner, monthly, answers(items))
+            assert visit_api(owner).post(URL, payload, format="json").status_code == 201
+
+        record()
+        with CaptureQueriesContext(connection) as one_row:
+            assert client.get(URL).status_code == 200
+        record()
+        record()
+        with CaptureQueriesContext(connection) as three_rows:
+            response = client.get(URL)
+            assert response.status_code == 200
+        assert len(response.data["results"]) == 3
+
+        assert len(three_rows) == len(one_row), (
+            f"The visit list costs {len(one_row)} queries for one form visit and "
+            f"{len(three_rows)} for three."
         )

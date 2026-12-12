@@ -17,7 +17,7 @@ from apps.attachments.api.v1.serializers import (
     UploadUrlRequestSerializer,
     UploadUrlResponseSerializer,
 )
-from apps.attachments.models import Attachment, AttachmentCategory, ObjectType
+from apps.attachments.models import SIGNATURE_CATEGORIES, Attachment, AttachmentCategory, ObjectType
 from apps.attachments.services import confirm_upload, download_url, prepare_upload
 from apps.users.models import Role
 from core.error_codes import ErrorCode
@@ -60,7 +60,7 @@ class AttachmentViewSet(
         # A visit's signature is what the building agreed to; it is kept for
         # good, by every role (visit signature spec). Everything else deletes
         # as before.
-        if instance.category == AttachmentCategory.SIGNATURE:
+        if instance.category in SIGNATURE_CATEGORIES:
             raise Conflict(ErrorCode.SIGNATURE_CANNOT_BE_DELETED)
         # A monthly report's PDF is the report: without it the report can be
         # neither sent nor read. It is replaced only by rendering it again.

@@ -9,7 +9,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.maintenance.models import MaintenanceVisit, VisitStatus
+from apps.maintenance.models import MaintenanceVisit, MaintenanceVisitItem, VisitStatus
 from apps.users.models import User
 from core.context import company_context
 from tests import test_maintenance_attachments, test_maintenance_visits, test_portal
@@ -380,12 +380,22 @@ class TestReviewFixes:
         )
         assert response.status_code == 200, response.data
 
-    def test_a_new_checklist_on_a_signed_visit_is_marked(self, visit_fixture):
+    def test_a_corrected_checklist_on_a_signed_visit_is_marked(self, visit_fixture):
         _, owner, elevator, contract = visit_fixture
         visit = stored(post(owner, body(elevator, contract, owner, **SIGNED)))
+        row = MaintenanceVisitItem.unscoped.filter(visit=visit).first()
+        assert row is not None
         response = api_for(owner).post(
             reverse("maintenance-visit-set-checklist", args=[visit.id]),
-            {"items": [{"item": "brake_system", "result": "attention_needed", "note": "x"}]},
+            {
+                "items": [
+                    {
+                        "template_item": str(row.template_item_id),
+                        "result": "attention_needed",
+                        "note": "x",
+                    }
+                ]
+            },
             format="json",
         )
         assert response.status_code == 200, response.data
@@ -400,3 +410,132 @@ class TestReviewFixes:
         mark(visit, "declined")
         assert confirm(client, key).status_code == 409
         assert not any(stored_key == key for _, stored_key in bucket.objects)
+
+
+# The technician's signature ------------------------------------------------------
+
+
+def mark_technician(visit: MaintenanceVisit, status: str) -> None:
+    MaintenanceVisit.unscoped.filter(pk=visit.pk).update(technician_signature_status=status)
+
+
+class TestTechnicianSignatureImage:
+    CATEGORY = "technician_signature"
+
+    @pytest.fixture
+    def tech_signed(self, a_visit: Any) -> tuple[Any, MaintenanceVisit, Any]:
+        company, visit = a_visit
+        mark_technician(visit, "signed")
+        return company, visit, api_for(visit.technician)
+
+    def _put(self, client: Any, visit: MaintenanceVisit, bucket: Any) -> Any:
+        key = signature_ticket(client, visit, category=self.CATEGORY).data["storage_key"]
+        uploaded(bucket, key, size=20_000, content_type=PNG)
+        return confirm(client, key)
+
+    def test_technician_signature_upload_needs_a_signed_status(self, a_visit, bucket):
+        _, visit = a_visit
+        client = api_for(visit.technician)
+        refused = signature_ticket(client, visit, category=self.CATEGORY)
+        assert (refused.status_code, refused.data["error"]["code"]) == (
+            409,
+            "SIGNATURE_NOT_EXPECTED",
+        )
+        # The building having signed does not stand in for the technician.
+        mark(visit, "signed")
+        assert signature_ticket(client, visit, category=self.CATEGORY).status_code == 409
+        mark_technician(visit, "signed")
+        assert signature_ticket(client, visit, category=self.CATEGORY).status_code == 200
+
+    def test_technician_signature_is_png_and_small(self, tech_signed):
+        _, visit, client = tech_signed
+        jpeg = signature_ticket(client, visit, category=self.CATEGORY, mime_type="image/jpeg")
+        assert jpeg.data["error"]["code"] == "UNSUPPORTED_MIME_TYPE"
+        big = signature_ticket(client, visit, category=self.CATEGORY, size_bytes=300_000)
+        assert big.data["error"]["code"] == "FILE_TOO_LARGE"
+
+    def test_second_technician_signature_is_refused(self, tech_signed, bucket):
+        _, visit, client = tech_signed
+        assert self._put(client, visit, bucket).status_code == 201
+        second = self._put(client, visit, bucket)
+        assert (second.status_code, second.data["error"]["code"]) == (409, "SIGNATURE_EXISTS")
+
+    def test_technician_signature_cannot_be_deleted(self, tech_signed, bucket):
+        _, visit, client = tech_signed
+        image = self._put(client, visit, bucket).data["id"]
+        response = client.delete(reverse("attachment-detail", args=[image]))
+        assert (response.status_code, response.data["error"]["code"]) == (
+            409,
+            "SIGNATURE_CANNOT_BE_DELETED",
+        )
+
+    def test_building_and_technician_signatures_coexist(self, tech_signed, bucket):
+        _, visit, client = tech_signed
+        mark(visit, "signed")
+        assert self._put(client, visit, bucket).status_code == 201
+        key = signature_ticket(client, visit).data["storage_key"]
+        uploaded(bucket, key, size=20_000, content_type=PNG)
+        assert confirm(client, key).status_code == 201
+
+    def test_technician_signature_state_pending_then_signed(self, tech_signed, bucket):
+        from apps.maintenance.signatures import technician_signature_state
+
+        _, visit, client = tech_signed
+        with company_context(visit.company_id):
+            assert (
+                technician_signature_state(MaintenanceVisit.objects.get(pk=visit.pk)) == "pending"
+            )
+        self._put(client, visit, bucket)
+        with company_context(visit.company_id):
+            assert technician_signature_state(MaintenanceVisit.objects.get(pk=visit.pk)) == "signed"
+
+    def test_the_portal_downloads_the_technician_signature(self, world, bucket):
+        from apps.attachments.models import ObjectType
+        from tests.test_portal import portal_for
+
+        site = world["ours"]
+        with company_context(world["shop"].company.id):
+            image = site._file(ObjectType.MAINTENANCE_VISIT, site.visit.pk, "technician_signature")
+        response = portal_for(site.account).get(
+            reverse("portal-file-download-url", args=[image.pk])
+        )
+        assert response.status_code == 200, response.data
+
+
+class TestTechnicianRoleUploadsOwnSignature:
+    """A real TECHNICIAN-role user, not the company owner the fixtures use."""
+
+    def _technician(self, company: Any, visit: MaintenanceVisit, *, assigned: bool, email: str):
+        from apps.users.models import Role
+
+        with company_context(company.id):
+            technician = User.objects.create_user(
+                company=company,
+                email=email,
+                password="correct-horse-battery",
+                first_name="T",
+                last_name="Tech",
+                role=Role.TECHNICIAN,
+            )
+            if assigned:
+                technician.customer_assignments.create(
+                    company=company, customer=visit.elevator.building.customer
+                )
+        return api_for(technician)
+
+    def test_upload_url_and_confirm_for_their_own_visit(self, a_visit, bucket):
+        company, visit = a_visit
+        mark_technician(visit, "signed")
+        client = self._technician(company, visit, assigned=True, email="own-tech@example.com")
+        ticket = signature_ticket(client, visit, category="technician_signature")
+        assert ticket.status_code == 200, ticket.data
+        uploaded(bucket, ticket.data["storage_key"], size=20_000, content_type=PNG)
+        response = confirm(client, ticket.data["storage_key"])
+        assert response.status_code == 201, response.data
+
+    def test_a_visit_that_is_not_theirs_is_refused(self, a_visit):
+        company, visit = a_visit
+        mark_technician(visit, "signed")
+        client = self._technician(company, visit, assigned=False, email="other-tech@example.com")
+        response = signature_ticket(client, visit, category="technician_signature")
+        assert response.status_code in (403, 404), response.data
