@@ -1,0 +1,1 @@
+{{ building_name }} · {{ elevator_name }}: kabinde mahsur kalan bildirimi ({{ reference }}) {{ minutes }} dakikadır açık ve henüz bir teknisyen atanmadı. Lütfen hemen birini gönderin. Bu e-posta, bildirim tercihlerinizden bağımsız olarak gönderilir.

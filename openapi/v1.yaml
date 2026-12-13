@@ -6173,6 +6173,7 @@ paths:
           - correction_deadline_passed
           - fault_assigned
           - fault_emergency
+          - fault_escalated
           - fault_reported
           - fault_resolved
           - inspection_due
@@ -6191,6 +6192,7 @@ paths:
           * `visit_assigned` - Planned visits assigned
           * `fault_reported` - Fault reported
           * `fault_emergency` - Emergency fault reported
+          * `fault_escalated` - Emergency fault still unassigned
           * `fault_assigned` - Fault assigned
           * `fault_resolved` - Fault resolved
           * `inspection_due` - Periodic inspection due
@@ -12464,6 +12466,7 @@ components:
       - visit_assigned
       - fault_reported
       - fault_emergency
+      - fault_escalated
       - fault_assigned
       - fault_resolved
       - inspection_due
@@ -12484,6 +12487,7 @@ components:
         * `visit_assigned` - Planned visits assigned
         * `fault_reported` - Fault reported
         * `fault_emergency` - Emergency fault reported
+        * `fault_escalated` - Emergency fault still unassigned
         * `fault_assigned` - Fault assigned
         * `fault_resolved` - Fault resolved
         * `inspection_due` - Periodic inspection due

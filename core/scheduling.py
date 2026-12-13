@@ -58,6 +58,40 @@ class DailySchedule:
         return local_now.date().isoformat()
 
 
+@dataclass(frozen=True)
+class IntervalSchedule:
+    """Run `task` once every `minutes`, on the local clock's boundaries.
+
+    For what cannot wait for the next morning. The period is the boundary the
+    run belongs to ("2026-12-13T21:15"), so the same claim keeps two
+    schedulers from running it twice in one slot.
+    """
+
+    name: str
+    task: Task[..., Any]
+    minutes: int
+
+    def is_due(self, local_now: datetime) -> bool:
+        return True
+
+    def period(self, local_now: datetime) -> str:
+        slot = local_now.replace(
+            minute=local_now.minute - local_now.minute % self.minutes, second=0, microsecond=0
+        )
+        return slot.strftime("%Y-%m-%dT%H:%M")
+
+
+Schedule = DailySchedule | IntervalSchedule
+
+
+def get_interval_schedules() -> list[IntervalSchedule]:
+    """What runs through the day, apart from the daily jobs."""
+    from apps.faults.tasks import escalate_emergencies
+
+    # A trapped passenger nobody has been sent to; see ESCALATE_AFTER.
+    return [IntervalSchedule("escalate_emergencies", escalate_emergencies, 5)]
+
+
 def get_schedules() -> list[DailySchedule]:
     # Imported here, not at module level: core must not import app modules at
     # import time, and attachments' tasks pull in its services and models.
@@ -101,12 +135,15 @@ def get_schedules() -> list[DailySchedule]:
 
 
 def enqueue_due(
-    now: datetime | None = None, schedules: Sequence[DailySchedule] | None = None
+    now: datetime | None = None, schedules: Sequence[Schedule] | None = None
 ) -> list[str]:
     """Enqueue every job that is due and has not run today. Returns their names."""
     local_now = (now or timezone.now()).astimezone(LOCAL_TZ)
     started = []
-    for schedule in get_schedules() if schedules is None else schedules:
+    every: Sequence[Schedule] = (
+        [*get_schedules(), *get_interval_schedules()] if schedules is None else schedules
+    )
+    for schedule in every:
         if not schedule.is_due(local_now):
             continue
         period = schedule.period(local_now)

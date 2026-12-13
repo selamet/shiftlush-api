@@ -102,6 +102,9 @@ class Fault(CompanyOwnedModel):
     resolved_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    # When the office was told a second time that this emergency is still
+    # unassigned. Set once; the job never tells it a third time.
+    escalated_at = models.DateTimeField(null=True, blank=True)
     cancel_reason = models.TextField(blank=True)
     resolution_notes = models.TextField(blank=True)
     parts_used = models.TextField(blank=True)

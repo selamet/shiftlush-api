@@ -119,6 +119,48 @@ def _announce_report(fault: Fault) -> None:
     )
 
 
+#: How long an emergency may wait for somebody to be sent before the office is
+#: told again. A trapped passenger; fifteen minutes is already a long time.
+ESCALATE_AFTER = timedelta(minutes=15)
+
+
+def escalate_unassigned_emergencies(*, now: datetime | None = None) -> int:
+    """Tell the office again about emergencies nobody has been sent to.
+
+    An emergency still `open` (no technician) `ESCALATE_AFTER` after it was
+    reported gets one `fault_escalated`, to the office only: the technicians
+    heard the first time, and it is the office that assigns. Once per fault —
+    `escalated_at` is claimed before anybody is told, so two runs cannot both
+    send it. Returns how many faults were escalated. Runs in the caller's scope.
+    """
+    now = now or timezone.now()
+    due = Fault.objects.filter(
+        priority=FaultPriority.EMERGENCY,
+        status=FaultStatus.OPEN,
+        technician__isnull=True,
+        escalated_at__isnull=True,
+        reported_at__lte=now - ESCALATE_AFTER,
+    ).select_related("elevator__building")
+    escalated = 0
+    for fault in due:
+        claimed = Fault.objects.filter(pk=fault.pk, escalated_at__isnull=True).update(
+            escalated_at=now
+        )
+        if not claimed:
+            continue
+        minutes = int((now - fault.reported_at).total_seconds() // 60)
+        notify(
+            kind=NotificationKind.FAULT_ESCALATED,
+            recipients=_office(fault.company_id),
+            subject_type="fault",
+            subject_id=fault.pk,
+            data={**_facts(fault), "minutes": minutes},
+            dedupe_key=f"{NotificationKind.FAULT_ESCALATED}:{fault.pk}",
+        )
+        escalated += 1
+    return escalated
+
+
 def _announce_assignment(fault: Fault) -> None:
     technician = fault.technician
     assert technician is not None and fault.assigned_at is not None
