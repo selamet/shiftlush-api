@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any, cast
 
 from rest_framework import serializers
@@ -98,6 +99,8 @@ class FaultReadSerializer(serializers.ModelSerializer[Fault]):
             "parts_used",
             "billable",
             "billable_overridden",
+            "labour_amount",
+            "parts_amount",
             "response_time_seconds",
             "resolution_time_seconds",
             "source_visit",
@@ -218,6 +221,17 @@ class ResolveSerializer(serializers.Serializer[Any]):
     resolution_notes = serializers.CharField(required=False, allow_blank=True, default="")
     parts_used = serializers.CharField(required=False, allow_blank=True, default="")
     restore_service = serializers.BooleanField(required=False, default=False)
+
+
+class CloseSerializer(serializers.Serializer[Any]):
+    """What the repair is billed at, net of VAT. Both optional."""
+
+    labour_amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
+    parts_amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), required=False, allow_null=True
+    )
 
 
 class CancelSerializer(serializers.Serializer[Any]):
