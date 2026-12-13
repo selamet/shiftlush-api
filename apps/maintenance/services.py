@@ -33,6 +33,7 @@ from apps.maintenance.models import (
     LEGACY_LABELS,
     LEGACY_SECTION,
     ChecklistPeriod,
+    ChecklistResult,
     ChecklistTemplateItem,
     MaintenanceVisit,
     MaintenanceVisitItem,
@@ -47,6 +48,8 @@ from apps.users.models import User, UserCustomer
 from core.audit import bulk_create_audited
 from core.error_codes import ErrorCode
 from core.exceptions import BusinessRuleError, field_error
+from core.permission_catalogue import RECEIVE
+from core.permissions import holders
 from core.scheduling import local_today
 
 
@@ -72,6 +75,50 @@ def ensure_active_contract(*, elevator: Elevator, contract: Contract) -> None:
     ).exists()
     if not covers:
         raise BusinessRuleError(ErrorCode.NO_ACTIVE_CONTRACT_FOR_ELEVATOR)
+
+
+#: How many of the flagged labels a `visit_attention` notice names.
+ATTENTION_LABELS_SHOWN = 5
+
+
+def announce_attention(visit: MaintenanceVisit, *, recorded_by: User | None) -> None:
+    """Tell the office that a visit came back with attention answers.
+
+    To the people who hear about faults, because these are the answers a fault
+    may be opened for, and the person who decides that is in the office. The
+    one who recorded the visit is left out: they wrote the answers. Nothing is
+    raised for a visit without such an answer.
+    """
+    flagged = list(
+        MaintenanceVisitItem.objects.filter(
+            visit=visit, result=ChecklistResult.ATTENTION_NEEDED
+        ).order_by("order", "id")
+    )
+    if not flagged:
+        return
+    people = [
+        user
+        for user in holders(visit.company_id, "notify_fault_office", RECEIVE)
+        if recorded_by is None or user.pk != recorded_by.pk
+    ]
+    technician = visit.technician
+    notify(
+        kind=NotificationKind.VISIT_ATTENTION,
+        recipients=people,
+        subject_type="maintenance_visit",
+        subject_id=visit.pk,
+        data={
+            "elevator_name": visit.elevator.name,
+            "building_name": visit.elevator.building.name,
+            "visit_date": visit.visit_date.isoformat(),
+            "technician_name": technician.full_name if technician else "",
+            "count": len(flagged),
+            "items": [
+                item.label or item.get_item_display() for item in flagged[:ATTENTION_LABELS_SHOWN]
+            ],
+        },
+        dedupe_key=f"visit_attention:{visit.pk}",
+    )
 
 
 def recalculate_next_maintenance(elevator: Elevator) -> None:

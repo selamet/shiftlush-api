@@ -857,6 +857,18 @@ carried as compatibility shims nobody will ever remove.
   - `GET /maintenance-visits/?attention=true` lists visits with at least one
     `attention_needed` answer; `false` lists the rest.
 
+- **The office hears about attention answers, and a fault opens from a visit**
+  (GH-176).
+  - New notification kind `visit_attention`, raised once when a visit is
+    recorded with at least one `attention_needed` answer, to the people who
+    hear about faults, minus whoever recorded it. Subject `maintenance_visit`;
+    data `elevator_name`, `building_name`, `visit_date`, `technician_name`,
+    `count`, `items` (the first five labels). E-mail off by default.
+  - `POST /faults/` accepts `source_visit`, a visit of the same lift
+    (`FAULT_VISIT_OTHER_ELEVATOR` otherwise). Every fault read carries
+    `source_visit` (null when none).
+  - Every visit read carries `opened_faults`: `[{id, reference, status}]`.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on

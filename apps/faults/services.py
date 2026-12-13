@@ -186,6 +186,7 @@ def report_by_staff(
     technician: User | None = None,
     stopped_elevator: bool = False,
     someone_trapped: bool = False,
+    source_visit: Any = None,
 ) -> Fault:
     """A fault entered by somebody at the firm (`channel=staff`).
 
@@ -205,6 +206,7 @@ def report_by_staff(
         reported_at=now,
         assigned_at=now if technician else None,
         stopped_elevator=stopped_elevator,
+        source_visit=source_visit,
         created_by=reported_by,
         updated_by=reported_by,
     )

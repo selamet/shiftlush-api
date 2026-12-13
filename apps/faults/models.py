@@ -109,6 +109,16 @@ class Fault(CompanyOwnedModel):
     billable = models.BooleanField(null=True, blank=True)
     billable_overridden = models.BooleanField(default=False)
     stopped_elevator = models.BooleanField(default=False)
+    # The maintenance visit whose attention answers this fault was opened for, if
+    # any. Kept so the visit can say what came of them, and the fault where it
+    # came from.
+    source_visit = models.ForeignKey(
+        "maintenance.MaintenanceVisit",
+        on_delete=models.SET_NULL,
+        related_name="opened_faults",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         db_table = "fault"

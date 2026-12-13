@@ -76,6 +76,14 @@ SAMPLE_DATA: dict[str, dict[str, object]] = {
         "next_maintenance_date": date(2026, 10, 15),
     },
     NotificationKind.VISIT_ASSIGNED: {"period": "2026-10", "count": 12},
+    NotificationKind.VISIT_ATTENTION: {
+        "elevator_name": "A Blok",
+        "building_name": "Yıldız Sitesi",
+        "visit_date": date(2026, 10, 15),
+        "technician_name": "Ali Usta",
+        "count": 7,
+        "items": ["Kabin aydınlatması", "Kat butonu"],
+    },
     NotificationKind.FAULT_REPORTED: {
         "reference": "K7M2QX",
         "elevator_name": "A Blok",
@@ -183,6 +191,8 @@ SUBJECT_OF = {
     if kind == NotificationKind.VISIT_ASSIGNED
     else ("fault", FAULT_ID)
     if kind in FAULT_KINDS
+    else ("maintenance_visit", FAULT_ID)
+    if kind == NotificationKind.VISIT_ATTENTION
     else ("billing", CONTRACT_ID)
     if kind == NotificationKind.INVOICE_DRAFTS_READY
     else ("reports", CONTRACT_ID)

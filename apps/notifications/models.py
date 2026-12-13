@@ -55,6 +55,9 @@ class NotificationKind(models.TextChoices):
     - ``monthly_reports_ready`` — period ("YYYY-MM"), count (reports made),
       sent, no_recipient, not_enabled, failed. Subject "reports", with the
       company's id; the link is the reports screen.
+    - ``visit_attention`` — elevator_name, building_name, visit_date,
+      technician_name, count (answers marked attention_needed), items (the
+      first five of their labels). Subject "maintenance_visit".
 
     Adding a kind is a backwards-compatible change to the contract; it also
     needs an entry in EMAIL_DEFAULTS below and two template partials.
@@ -80,6 +83,7 @@ class NotificationKind(models.TextChoices):
     BILLING_VAT_MISSING = "billing_vat_missing", "Contract not drafted: VAT rate missing"
     INVOICE_DRAFTS_READY = "invoice_drafts_ready", "Invoice drafts ready"
     MONTHLY_REPORTS_READY = "monthly_reports_ready", "Monthly reports ready"
+    VISIT_ATTENTION = "visit_attention", "Visit recorded with attention answers"
 
 
 #: Whether a kind is e-mailed to somebody who has never said otherwise. A
@@ -115,6 +119,10 @@ EMAIL_DEFAULTS: dict[str, bool] = {
     NotificationKind.INVOICE_DRAFTS_READY: True,
     # Once a month, and it says which customers have nobody to receive theirs.
     NotificationKind.MONTHLY_REPORTS_READY: True,
+    # In the app, not by e-mail: most attention answers are a bulb or a missing
+    # sign, read when the office next looks. Whoever wants every one by e-mail
+    # turns it on; a stopped lift arrives as a fault anyway.
+    NotificationKind.VISIT_ATTENTION: False,
 }
 
 #: Kinds that are e-mailed whatever the recipient's preference says. A trapped
