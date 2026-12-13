@@ -93,6 +93,15 @@ class Contract(CompanyOwnedModel):
 
     auto_renew = models.BooleanField(default=False)
     renewal_notice_days = models.SmallIntegerField(default=60)
+    # The rise an automatic renewal applies to the fee and every line price,
+    # in percent. Null is "same prices", as auto-renewal always was.
+    renewal_increase_percent = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1000"))],
+    )
     previous_contract = models.ForeignKey(
         "self", on_delete=models.PROTECT, related_name="renewals", null=True, blank=True
     )

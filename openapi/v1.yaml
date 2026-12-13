@@ -8920,6 +8920,12 @@ components:
         renewal_notice_days:
           type: integer
           readOnly: true
+        renewal_increase_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
         previous_contract_id:
           type: string
           format: uuid
@@ -8997,6 +9003,7 @@ components:
       - previous_contract_id
       - previous_contract_number
       - pricing_type
+      - renewal_increase_percent
       - renewal_notice_days
       - scope
       - start_date
@@ -9073,6 +9080,11 @@ components:
           maximum: 9223372036854775807
           minimum: -9223372036854775808
           format: int64
+        renewal_increase_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
         notes:
           type: string
       required:
@@ -13880,6 +13892,11 @@ components:
           maximum: 9223372036854775807
           minimum: -9223372036854775808
           format: int64
+        renewal_increase_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
         notes:
           type: string
     PatchedCustomerAddressWriteRequest:
@@ -15516,6 +15533,11 @@ components:
         activate:
           type: boolean
           default: false
+        price_increase_percent:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,2})?$
+          nullable: true
       required:
       - end_date
       - start_date
@@ -16585,6 +16607,7 @@ components:
       - REPORT_FILE_CANNOT_BE_DELETED
       - CATEGORY_NOT_UPLOADABLE
       - DUPLICATE_INVOICE_NUMBER
+      - PRICE_INCREASE_WITHOUT_TERMS
       - FAULT_VISIT_OTHER_ELEVATOR
       - FAULT_TRANSITION_NOT_ALLOWED
       - PLAN_ROW_CLOSED
@@ -16673,6 +16696,7 @@ components:
         * `REPORT_FILE_CANNOT_BE_DELETED` - A monthly report's file belongs to the report and cannot be deleted
         * `CATEGORY_NOT_UPLOADABLE` - Files of this category are made by the server and cannot be uploaded
         * `DUPLICATE_INVOICE_NUMBER` - Another issued invoice of this company already has this number
+        * `PRICE_INCREASE_WITHOUT_TERMS` - A price increase needs the terms copied: without them there are no prices
         * `FAULT_VISIT_OTHER_ELEVATOR` - The visit named as the fault's source is of another elevator
         * `FAULT_TRANSITION_NOT_ALLOWED` - The fault is not in a state this action can be taken from
         * `PLAN_ROW_CLOSED` - The planned visit is done or cancelled; its day can no longer change

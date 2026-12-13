@@ -162,6 +162,7 @@ class ContractReadSerializer(serializers.ModelSerializer[Contract]):
             "billing_period",
             "auto_renew",
             "renewal_notice_days",
+            "renewal_increase_percent",
             "previous_contract_id",
             "terminated_at",
             "termination_reason",
@@ -237,6 +238,7 @@ class ContractWriteSerializer(StrictMixin, serializers.ModelSerializer[Contract]
             "billing_period",
             "auto_renew",
             "renewal_notice_days",
+            "renewal_increase_percent",
             "notes",
         ]
         extra_kwargs = {"contract_number": {"required": False}}
@@ -282,6 +284,25 @@ class RenewSerializer(StrictMixin, serializers.Serializer[Any]):
     # a draft. On, it is activated in the same step, under the same checks as
     # POST /activate, so the lifts are never without an active contract.
     activate = serializers.BooleanField(default=False)
+    # A rise in percent on the fee and every carried line price, rounded to
+    # cent. Only with copy_terms: without it there are no prices to raise.
+    price_increase_percent = serializers.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        max_value=Decimal("1000"),
+        required=False,
+        allow_null=True,
+    )
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        attrs = super().validate(attrs)
+        if attrs.get("price_increase_percent") and not attrs.get("copy_terms", True):
+            code = ErrorCode.PRICE_INCREASE_WITHOUT_TERMS
+            raise serializers.ValidationError(
+                {"price_increase_percent": serializers.ErrorDetail(code.label, code=code.value)}
+            )
+        return attrs
 
 
 class UnitPriceSerializer(StrictMixin, serializers.Serializer[Any]):

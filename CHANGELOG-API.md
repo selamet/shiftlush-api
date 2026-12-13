@@ -879,6 +879,14 @@ carried as compatibility shims nobody will ever remove.
     the role may not read is `null`; a technician is refused (403).
   - `GET /maintenance-visits/?has_fault=true|false`: whether a fault was
     opened from the visit.
+- **Raising prices on renewal** (GH-180).
+  - `POST /contracts/{id}/renew/` takes `price_increase_percent` (0–1000):
+    the copied `monthly_fee` and every carried line's `unit_price` rise by it,
+    each rounded to kuruş, half up. With `copy_terms=false` it is refused
+    (`PRICE_INCREASE_WITHOUT_TERMS`).
+  - Contracts carry `renewal_increase_percent` (nullable): the rise an
+    automatic renewal applies. It is copied to the successor, so each
+    year's renewal rises again. Null keeps the prices, as before.
 
 ### Changed since the first draft
 
