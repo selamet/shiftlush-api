@@ -6,7 +6,9 @@ from rest_framework import serializers
 
 from apps.elevators.models import Elevator
 from apps.faults.models import Fault, FaultPriority
+from apps.maintenance.models import MaintenanceVisit
 from apps.users.models import User
+from core.error_codes import ErrorCode
 from core.requests import authenticated_user
 from core.validators import normalize_phone
 
@@ -98,6 +100,7 @@ class FaultReadSerializer(serializers.ModelSerializer[Fault]):
             "billable_overridden",
             "response_time_seconds",
             "resolution_time_seconds",
+            "source_visit",
             "created_at",
             "updated_at",
         ]
@@ -134,6 +137,11 @@ class FaultCreateSerializer(StrictMixin, serializers.ModelSerializer[Fault]):
         choices=FaultPriority.choices, default=FaultPriority.NORMAL, required=False
     )
     someone_trapped = serializers.BooleanField(default=False, required=False, write_only=True)
+    # The visit whose attention answers this fault is opened for. Scoped in
+    # get_fields, per request, so another firm's visit is `does_not_exist`.
+    source_visit = serializers.PrimaryKeyRelatedField(
+        queryset=MaintenanceVisit.objects.none(), required=False, allow_null=True
+    )
 
     class Meta:
         model = Fault
@@ -144,6 +152,7 @@ class FaultCreateSerializer(StrictMixin, serializers.ModelSerializer[Fault]):
             "technician",
             "stopped_elevator",
             "someone_trapped",
+            "source_visit",
         ]
 
     def get_fields(self) -> dict[str, Any]:
@@ -158,6 +167,8 @@ class FaultCreateSerializer(StrictMixin, serializers.ModelSerializer[Fault]):
                 assigned = user.customer_assignments.values_list("customer_id", flat=True)
                 lifts = lifts.filter(building__customer_id__in=list(assigned))
             elevator.queryset = lifts
+        visit = cast(serializers.PrimaryKeyRelatedField[MaintenanceVisit], fields["source_visit"])
+        visit.queryset = MaintenanceVisit.objects.all()
         return fields
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
@@ -173,6 +184,12 @@ class FaultCreateSerializer(StrictMixin, serializers.ModelSerializer[Fault]):
                         "A technician may name only themselves.", "invalid"
                     )
                 }
+            )
+        visit = attrs.get("source_visit")
+        if visit is not None and visit.elevator_id != attrs["elevator"].pk:
+            code = ErrorCode.FAULT_VISIT_OTHER_ELEVATOR
+            raise serializers.ValidationError(
+                {"source_visit": serializers.ErrorDetail(code.label, code=code.value)}
             )
         return attrs
 

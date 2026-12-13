@@ -1,0 +1,1 @@
+{% load email_format %}{{ building_name }} · {{ elevator_name }} için {{ visit_date|tr_date }} tarihli bakımda {{ count }} madde "Hayır" olarak işaretlendi{% if technician_name %} ({{ technician_name }}){% endif %}.{% if items %} Maddeler: {{ items|join:", " }}{% if count > items|length %} ve diğerleri{% endif %}.{% endif %} Gerekiyorsa bakım kaydından arıza açabilirsiniz.

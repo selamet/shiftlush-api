@@ -241,6 +241,7 @@ NOTIFICATION_SUBJECT_PATHS = {
     "contract": "contracts",
     "elevator": "elevators",
     "fault": "faults",
+    "maintenance_visit": "maintenance-visits",
 }
 
 #: Subjects that are a screen rather than a record, so the link carries no id.

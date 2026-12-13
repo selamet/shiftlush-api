@@ -108,6 +108,7 @@ class FaultViewSet(TenantViewSet[Fault]):
             technician=data.get("technician"),
             stopped_elevator=data.get("stopped_elevator", False),
             someone_trapped=data.get("someone_trapped", False),
+            source_visit=data.get("source_visit"),
             reported_by=authenticated_user(request),
         )
         return self._read(fault, code=status.HTTP_201_CREATED)

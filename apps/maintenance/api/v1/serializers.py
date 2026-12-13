@@ -68,6 +68,14 @@ class MaintenanceVisitItemSerializer(serializers.ModelSerializer[MaintenanceVisi
         return data
 
 
+class OpenedFaultSerializer(serializers.Serializer[Any]):
+    """A fault opened from a visit, as much of it as the visit shows."""
+
+    id = serializers.UUIDField()
+    reference = serializers.CharField()
+    status = serializers.CharField()
+
+
 class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisit]):
     elevator_name = serializers.CharField(source="elevator.name", read_only=True)
     # The customer the visit was for, through the lift's building. On every row
@@ -84,6 +92,9 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
     )
     technician_signature_state = serializers.SerializerMethodField(
         help_text="signed, pending (marked signed, image not arrived yet) or none."
+    )
+    opened_faults = serializers.SerializerMethodField(
+        help_text="The faults opened from this visit (POST /faults/ with source_visit)."
     )
 
     class Meta:
@@ -118,6 +129,7 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
             "serial_number",
             "technician_signature_status",
             "technician_signature_state",
+            "opened_faults",
             "created_at",
             "updated_at",
         ]
@@ -130,6 +142,11 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
     @extend_schema_field(serializers.ChoiceField(choices=["signed", "pending", "none"]))
     def get_technician_signature_state(self, visit: MaintenanceVisit) -> str:
         return technician_signature_state(visit)
+
+    @extend_schema_field(OpenedFaultSerializer(many=True))
+    def get_opened_faults(self, visit: MaintenanceVisit) -> list[dict[str, Any]]:
+        faults = sorted(visit.opened_faults.all(), key=lambda fault: fault.reported_at)
+        return list(OpenedFaultSerializer(faults, many=True).data)
 
     def get_technician_name(self, visit: MaintenanceVisit) -> str:
         user = visit.technician

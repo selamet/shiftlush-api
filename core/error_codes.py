@@ -200,6 +200,10 @@ class ErrorCode(models.TextChoices):
         "DUPLICATE_INVOICE_NUMBER",
         "Another issued invoice of this company already has this number",
     )
+    FAULT_VISIT_OTHER_ELEVATOR = (
+        "FAULT_VISIT_OTHER_ELEVATOR",
+        "The visit named as the fault's source is of another elevator",
+    )
     FAULT_TRANSITION_NOT_ALLOWED = (
         "FAULT_TRANSITION_NOT_ALLOWED",
         "The fault is not in a state this action can be taken from",

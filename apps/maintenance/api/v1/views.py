@@ -117,7 +117,7 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
                 "contract",
                 "technician",
                 "company__neighborhood__district__province",
-            ).prefetch_related("items")
+            ).prefetch_related("items", "opened_faults")
         )
 
     @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
@@ -135,6 +135,9 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
         services.fill_lift_details(serializer.instance, editor=authenticated_user(self.request))
         services.recalculate_next_maintenance(elevator)
         services.sync_plan_for_visit(serializer.instance)
+        services.announce_attention(
+            serializer.instance, recorded_by=authenticated_user(self.request)
+        )
 
     def perform_update(self, serializer: BaseSerializer[MaintenanceVisit]) -> None:
         instance = serializer.instance

@@ -6133,6 +6133,7 @@ paths:
           - maintenance_overdue
           - monthly_reports_ready
           - visit_assigned
+          - visit_attention
         description: |-
           * `contract_renewal_due` - Contract renewal due
           * `contract_expired` - Contract expired
@@ -6151,6 +6152,7 @@ paths:
           * `billing_vat_missing` - Contract not drafted: VAT rate missing
           * `invoice_drafts_ready` - Invoice drafts ready
           * `monthly_reports_ready` - Monthly reports ready
+          * `visit_attention` - Visit recorded with attention answers
       - name: ordering
         required: false
         in: query
@@ -10368,6 +10370,10 @@ components:
           type: boolean
           writeOnly: true
           default: false
+        source_visit:
+          type: string
+          format: uuid
+          nullable: true
       required:
       - description
       - elevator
@@ -10516,6 +10522,11 @@ components:
           nullable: true
           readOnly: true
           description: Seconds from the report to its resolution; null until resolved.
+        source_visit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -10555,6 +10566,7 @@ components:
       - resolution_time_seconds
       - resolved_at
       - response_time_seconds
+      - source_visit
       - status
       - stopped_elevator
       - technician
@@ -11738,6 +11750,12 @@ components:
           - $ref: '#/components/schemas/TechnicianSignatureStateEnum'
           description: signed, pending (marked signed, image not arrived yet) or none.
           readOnly: true
+        opened_faults:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpenedFault'
+          readOnly: true
+          description: The faults opened from this visit (POST /faults/ with source_visit).
         created_at:
           type: string
           format: date-time
@@ -11759,6 +11777,7 @@ components:
       - finished_at
       - id
       - items
+      - opened_faults
       - parts_replaced
       - period_name
       - risk_notes
@@ -12241,6 +12260,7 @@ components:
       - billing_vat_missing
       - invoice_drafts_ready
       - monthly_reports_ready
+      - visit_attention
       type: string
       description: |-
         * `contract_renewal_due` - Contract renewal due
@@ -12260,6 +12280,7 @@ components:
         * `billing_vat_missing` - Contract not drafted: VAT rate missing
         * `invoice_drafts_ready` - Invoice drafts ready
         * `monthly_reports_ready` - Monthly reports ready
+        * `visit_attention` - Visit recorded with attention answers
     NotificationPreference:
       type: object
       properties:
@@ -12322,6 +12343,21 @@ components:
       - invoice_number
       - remaining
       - total
+    OpenedFault:
+      type: object
+      description: A fault opened from a visit, as much of it as the visit shows.
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+        status:
+          type: string
+      required:
+      - id
+      - reference
+      - status
     OpeningBalanceCreateRequest:
       type: object
       description: 'What every document takes: an amount and a business date.'
@@ -16398,6 +16434,7 @@ components:
       - REPORT_FILE_CANNOT_BE_DELETED
       - CATEGORY_NOT_UPLOADABLE
       - DUPLICATE_INVOICE_NUMBER
+      - FAULT_VISIT_OTHER_ELEVATOR
       - FAULT_TRANSITION_NOT_ALLOWED
       - PLAN_ROW_CLOSED
       - NOTIFICATION_EMAIL_LOCKED
@@ -16485,6 +16522,7 @@ components:
         * `REPORT_FILE_CANNOT_BE_DELETED` - A monthly report's file belongs to the report and cannot be deleted
         * `CATEGORY_NOT_UPLOADABLE` - Files of this category are made by the server and cannot be uploaded
         * `DUPLICATE_INVOICE_NUMBER` - Another issued invoice of this company already has this number
+        * `FAULT_VISIT_OTHER_ELEVATOR` - The visit named as the fault's source is of another elevator
         * `FAULT_TRANSITION_NOT_ALLOWED` - The fault is not in a state this action can be taken from
         * `PLAN_ROW_CLOSED` - The planned visit is done or cancelled; its day can no longer change
         * `NOTIFICATION_EMAIL_LOCKED` - This notification is always e-mailed and cannot be turned off

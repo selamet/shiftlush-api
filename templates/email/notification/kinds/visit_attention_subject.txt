@@ -1,0 +1,1 @@
+Bakımda "Hayır" işaretlendi: {{ elevator_name }} ({{ building_name }})
