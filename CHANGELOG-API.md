@@ -869,6 +869,17 @@ carried as compatibility shims nobody will ever remove.
     `source_visit` (null when none).
   - Every visit read carries `opened_faults`: `[{id, reference, status}]`.
 
+- **The office's home** (GH-178).
+  - `GET /attention/`: what needs the office today, as counts — `plan`
+    (`overdue`, `unassigned` this month), `faults` (`active`, `emergency`,
+    `unassigned`), `visits` (`attention_without_fault` since `since`, 30 days
+    back), `contracts` (`ending` within 30 days, `drafts`), `inspections`
+    (`due` within 30 days, `overdue`), `billing` (`drafts`, `needs_price`).
+    Each count is the matching list's total for the same filters. A section
+    the role may not read is `null`; a technician is refused (403).
+  - `GET /maintenance-visits/?has_fault=true|false`: whether a fault was
+    opened from the visit.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on

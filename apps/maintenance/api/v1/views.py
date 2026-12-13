@@ -20,6 +20,7 @@ from rest_framework.serializers import BaseSerializer
 from rest_framework.viewsets import GenericViewSet
 
 from apps.companies.models import Company
+from apps.faults.models import Fault
 from apps.maintenance import documents, services
 from apps.maintenance.api.v1.serializers import (
     BulkAssignResultSerializer,
@@ -68,10 +69,20 @@ class MaintenanceVisitFilter(TenantFilterSet):
         method="filter_attention",
         help_text="true: visits with at least one attention_needed answer; false: none.",
     )
+    has_fault = django_filters.BooleanFilter(
+        method="filter_has_fault",
+        help_text="true: visits a fault was opened from (source_visit); false: none.",
+    )
 
     class Meta:
         model = MaintenanceVisit
         fields = ["elevator", "customer", "status", "technician", "signature"]
+
+    def filter_has_fault(
+        self, queryset: QuerySet[MaintenanceVisit], name: str, value: bool
+    ) -> QuerySet[MaintenanceVisit]:
+        opened = Exists(Fault.objects.filter(source_visit=OuterRef("pk")))
+        return queryset.filter(opened) if value else queryset.exclude(opened)
 
     def filter_attention(
         self, queryset: QuerySet[MaintenanceVisit], name: str, value: bool | None
