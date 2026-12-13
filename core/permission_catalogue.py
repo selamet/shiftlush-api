@@ -212,6 +212,15 @@ _RESOURCES: list[Resource] = [
         scopable=True,
     ),
     _resource("fault_office", "faults", write=_OFFICE, delete=True),
+    # What the firm offers to repair, and the customer's answer. The accountant
+    # reads them: an approved quote is what an invoice line is priced from.
+    _resource(
+        "repair_quote",
+        "faults",
+        read={OWNER, ADMIN, OPS, ACCT},
+        write=_OFFICE,
+        delete=True,
+    ),
     # Periodic inspections (M5). The office records what the inspection body
     # found and arranges the fixes; technicians read it for the lifts of their
     # customers (narrowed in the viewsets), because they do the fixing.

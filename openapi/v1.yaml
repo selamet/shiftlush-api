@@ -7068,6 +7068,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalMe'
           description: ''
+  /api/v1/portal/repair-quotes/:
+    get:
+      operationId: portal_repair_quotes_list
+      description: The customer's quotes, once sent, and their answer to them.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalRepairQuoteList'
+          description: ''
+  /api/v1/portal/repair-quotes/{id}/:
+    get:
+      operationId: portal_repair_quotes_retrieve
+      description: The customer's quotes, once sent, and their answer to them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRepairQuote'
+          description: ''
+  /api/v1/portal/repair-quotes/{id}/approve/:
+    post:
+      operationId: portal_repair_quotes_approve_create
+      description: 'Approve the quote: the firm schedules the work.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRepairQuote'
+          description: ''
+  /api/v1/portal/repair-quotes/{id}/pdf/:
+    get:
+      operationId: portal_repair_quotes_pdf_retrieve
+      description: The customer's quotes, once sent, and their answer to them.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/portal/repair-quotes/{id}/reject/:
+    post:
+      operationId: portal_repair_quotes_reject_create
+      description: Decline the quote, optionally saying why.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - portal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalDecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PortalDecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PortalDecisionRequest'
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalRepairQuote'
+          description: ''
   /api/v1/portal/reports/:
     get:
       operationId: portal_reports_list
@@ -7283,6 +7421,300 @@ paths:
           description: ''
         '404':
           description: No lift carries this sticker.
+  /api/v1/repair-quotes/:
+    get:
+      operationId: repair_quotes_list
+      description: 'The office''s quotes: prepare, send, record the answer, cancel.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: elevator
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: nonconformity
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - approved
+            - cancelled
+            - draft
+            - rejected
+            - sent
+        description: |-
+          * `draft` - Draft
+          * `sent` - Sent
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+        explode: true
+        style: form
+      tags:
+      - repair-quotes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRepairQuoteReadList'
+          description: ''
+    post:
+      operationId: repair_quotes_create
+      description: |-
+        A draft for one lift: from `nonconformity` (the lift it was found on,
+        its description by default) or for `elevator` with a `description`.
+      tags:
+      - repair-quotes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairQuoteWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RepairQuoteWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RepairQuoteWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
+  /api/v1/repair-quotes/{id}/:
+    get:
+      operationId: repair_quotes_retrieve
+      description: 'The office''s quotes: prepare, send, record the answer, cancel.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
+    patch:
+      operationId: repair_quotes_partial_update
+      description: A draft's terms. Refused (409) once sent.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedRepairQuoteWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedRepairQuoteWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedRepairQuoteWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
+  /api/v1/repair-quotes/{id}/approve/:
+    post:
+      operationId: repair_quotes_approve_create
+      description: |-
+        Record the customer's signed approval: a billable fault is opened,
+        priced at the quote's amounts.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
+  /api/v1/repair-quotes/{id}/cancel/:
+    post:
+      operationId: repair_quotes_cancel_create
+      description: Withdraw a draft or a sent quote.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
+  /api/v1/repair-quotes/{id}/pdf/:
+    get:
+      operationId: repair_quotes_pdf_retrieve
+      description: The quote on one A4 page, with a place for the customer's signature.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/repair-quotes/{id}/reject/:
+    post:
+      operationId: repair_quotes_reject_create
+      description: Record that the customer declined.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
+  /api/v1/repair-quotes/{id}/send/:
+    post:
+      operationId: repair_quotes_send_create
+      description: Mark it sent to the customer; its terms are fixed from here.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this repair quote.
+        required: true
+      tags:
+      - repair-quotes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairQuoteRead'
+          description: ''
   /api/v1/users/:
     get:
       operationId: users_list
@@ -9786,6 +10218,20 @@ components:
       required:
       - legal_name
       - type
+    DecisionRequest:
+      type: object
+      description: The office recording the customer's answer, from a signed PDF.
+      properties:
+        decided_by_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
+      required:
+      - decided_by_name
     DeliveryEnum:
       enum:
       - pending
@@ -13519,6 +13965,36 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedPortalRepairQuoteList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalRepairQuote'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedPortalReportList:
       type: object
       required:
@@ -13559,6 +14035,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalVisit'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedRepairQuoteReadList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepairQuoteRead'
         pagination:
           type: object
           required:
@@ -14414,6 +14920,39 @@ components:
           type: string
           format: date
           nullable: true
+    PatchedRepairQuoteWriteRequest:
+      type: object
+      description: A draft's terms. One of `elevator` or `nonconformity` on create.
+      properties:
+        elevator:
+          type: string
+          format: uuid
+          nullable: true
+        nonconformity:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+          maxLength: 4000
+        labour_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        parts_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        valid_until:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
     PatchedSupplierWriteRequest:
       type: object
       description: |-
@@ -14895,6 +15434,13 @@ components:
         * `invited` - Invited
         * `active` - Active
         * `inactive` - Inactive
+    PortalDecisionRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 2000
     PortalElevator:
       type: object
       description: |-
@@ -15294,6 +15840,107 @@ components:
           minLength: 1
       required:
       - email
+    PortalRepairQuote:
+      type: object
+      description: |-
+        What the customer reads: the offer and its state, none of the firm's
+        notes or the work it opened.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/QuoteStatus'
+          readOnly: true
+        elevator:
+          type: string
+          format: uuid
+          readOnly: true
+        elevator_name:
+          type: string
+          readOnly: true
+        building_name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+        labour_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        parts_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        vat_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        valid_until:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decided_via:
+          allOf:
+          - $ref: '#/components/schemas/QuoteDecisionChannel'
+          readOnly: true
+      required:
+      - building_name
+      - currency
+      - decided_at
+      - decided_via
+      - description
+      - elevator
+      - elevator_name
+      - id
+      - labour_amount
+      - number
+      - parts_amount
+      - sent_at
+      - status
+      - subtotal
+      - total
+      - valid_until
+      - vat_amount
+      - vat_rate
     PortalReport:
       type: object
       description: 'The contact''s view: no delivery state, recipients or errors,
@@ -15528,6 +16175,28 @@ components:
           description: Leave empty. A form that fills this in is treated as automated.
       required:
       - reporter_phone
+    QuoteDecisionChannel:
+      enum:
+      - office
+      - portal
+      type: string
+      description: |-
+        * `office` - Office
+        * `portal` - Portal
+    QuoteStatus:
+      enum:
+      - draft
+      - sent
+      - approved
+      - rejected
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `sent` - Sent
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `cancelled` - Cancelled
     RegisterRequest:
       type: object
       description: |-
@@ -15605,6 +16274,185 @@ components:
             format: uuid
       required:
       - item_ids
+    RepairQuoteRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/QuoteStatus'
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        elevator:
+          type: string
+          format: uuid
+          readOnly: true
+        elevator_name:
+          type: string
+          readOnly: true
+        building_name:
+          type: string
+          readOnly: true
+        nonconformity:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        description:
+          type: string
+          readOnly: true
+        labour_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        parts_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        vat_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        valid_until:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decided_via:
+          allOf:
+          - $ref: '#/components/schemas/QuoteDecisionChannel'
+          readOnly: true
+        decided_by_name:
+          type: string
+          readOnly: true
+        reject_reason:
+          type: string
+          readOnly: true
+        fault:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fault_reference:
+          type: string
+          readOnly: true
+          nullable: true
+        notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - building_name
+      - created_at
+      - currency
+      - customer
+      - customer_name
+      - decided_at
+      - decided_by_name
+      - decided_via
+      - description
+      - elevator
+      - elevator_name
+      - fault
+      - fault_reference
+      - id
+      - labour_amount
+      - nonconformity
+      - notes
+      - number
+      - parts_amount
+      - reject_reason
+      - sent_at
+      - status
+      - subtotal
+      - total
+      - updated_at
+      - valid_until
+      - vat_amount
+      - vat_rate
+    RepairQuoteWriteRequest:
+      type: object
+      description: A draft's terms. One of `elevator` or `nonconformity` on create.
+      properties:
+        elevator:
+          type: string
+          format: uuid
+          nullable: true
+        nonconformity:
+          type: string
+          format: uuid
+          nullable: true
+        description:
+          type: string
+          maxLength: 4000
+        labour_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        parts_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        valid_until:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
     ReportPreviewRequest:
       type: object
       description: |-
@@ -16663,6 +17511,10 @@ components:
       - DUPLICATE_INVOICE_NUMBER
       - PRICE_INCREASE_WITHOUT_TERMS
       - FAULT_VISIT_OTHER_ELEVATOR
+      - QUOTE_TRANSITION_NOT_ALLOWED
+      - QUOTE_EXPIRED
+      - QUOTE_EMPTY
+      - QUOTE_NONCONFORMITY_OTHER_ELEVATOR
       - FAULT_TRANSITION_NOT_ALLOWED
       - PLAN_ROW_CLOSED
       - NOTIFICATION_EMAIL_LOCKED
@@ -16752,6 +17604,10 @@ components:
         * `DUPLICATE_INVOICE_NUMBER` - Another issued invoice of this company already has this number
         * `PRICE_INCREASE_WITHOUT_TERMS` - A price increase needs the terms copied: without them there are no prices
         * `FAULT_VISIT_OTHER_ELEVATOR` - The visit named as the fault's source is of another elevator
+        * `QUOTE_TRANSITION_NOT_ALLOWED` - The quote is not in a state this action can be taken from
+        * `QUOTE_EXPIRED` - The quote's validity has passed; prepare a new one
+        * `QUOTE_EMPTY` - A quote needs an amount before it is sent
+        * `QUOTE_NONCONFORMITY_OTHER_ELEVATOR` - The nonconformity was found on another lift
         * `FAULT_TRANSITION_NOT_ALLOWED` - The fault is not in a state this action can be taken from
         * `PLAN_ROW_CLOSED` - The planned visit is done or cancelled; its day can no longer change
         * `NOTIFICATION_EMAIL_LOCKED` - This notification is always e-mailed and cannot be turned off

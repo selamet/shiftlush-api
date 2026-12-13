@@ -62,6 +62,7 @@ from apps.maintenance.models import MaintenanceVisit, PlannedVisit, VisitStatus
 from apps.notifications.models import Notification, NotificationKind
 from apps.portal.authentication import PortalJWTAuthentication
 from apps.properties.models import Building, BuildingType, Complex
+from apps.quotes.models import RepairQuote
 from apps.reports.models import CustomerReport
 from apps.users import services
 from apps.users.models import Invitation, Role, User, UserCustomer
@@ -389,6 +390,15 @@ def _build_firm(letter: str, seed: int) -> Firm:
         nonconformity = NonConformity.objects.create(
             company=company, inspection=inspection, description="Kapi kilidi", severity=Label.YELLOW
         )
+        quote = RepairQuote.objects.create(
+            company=company,
+            customer=customer,
+            elevator=elevator,
+            nonconformity=nonconformity,
+            number=f"T{TODAY.year}-000{seed}",
+            description="Kapi kilidi",
+            labour_amount=Decimal("100.00"),
+        )
         draft = InvoiceDraft.objects.create(
             company=company,
             contract=contract,
@@ -488,6 +498,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "fault": fault,
             "inspection": inspection,
             "nonconformity": nonconformity,
+            "repair-quote": quote,
             "invoice-draft": draft,
             "invoice-line": line,
             "customer-report": report,
@@ -1178,6 +1189,8 @@ class TestEveryModelIsScoped:
             "portal.PortalAccount",
             "properties.Building",
             "properties.Complex",
+            # Over HTTP in the sweep above; the portal's in tests/test_repair_quotes.py.
+            "quotes.RepairQuote",
             # Not routed yet; its tenant boundary is tested in
             # tests/test_customer_reports.py and the endpoints come with it.
             "reports.CustomerReport",
