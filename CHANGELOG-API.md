@@ -899,6 +899,13 @@ carried as compatibility shims nobody will ever remove.
   amount reaches its invoice draft priced at labour + parts, with
   `needs_price=false`.
 
+- **Escalating an unassigned emergency** (GH-186). A new notification kind,
+  `fault_escalated` (data: `reference`, `elevator_name`, `building_name`,
+  `priority`, `minutes`), goes to the office once per fault when an
+  emergency is still `open` 15 minutes after it was reported. Always
+  e-mailed: it is listed as `locked` in the preferences, like
+  `fault_emergency`. Fault reads are unchanged.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on

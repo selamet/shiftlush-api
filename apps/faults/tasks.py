@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from django.tasks import task
 
-from apps.faults.services import forget_public_reporters
+from apps.faults.services import escalate_unassigned_emergencies, forget_public_reporters
 from core.context import system_context
 
 
@@ -20,3 +20,10 @@ def purge_public_reporter_data() -> int:
     """
     with system_context():
         return forget_public_reporters()
+
+
+@task
+def escalate_emergencies() -> int:
+    """Tell the office again about emergencies still unassigned (every 5 minutes)."""
+    with system_context():
+        return escalate_unassigned_emergencies()

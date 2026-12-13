@@ -74,6 +74,7 @@ class NotificationKind(models.TextChoices):
     VISIT_ASSIGNED = "visit_assigned", "Planned visits assigned"
     FAULT_REPORTED = "fault_reported", "Fault reported"
     FAULT_EMERGENCY = "fault_emergency", "Emergency fault reported"
+    FAULT_ESCALATED = "fault_escalated", "Emergency fault still unassigned"
     FAULT_ASSIGNED = "fault_assigned", "Fault assigned"
     FAULT_RESOLVED = "fault_resolved", "Fault resolved"
     INSPECTION_DUE = "inspection_due", "Periodic inspection due"
@@ -107,6 +108,7 @@ EMAIL_DEFAULTS: dict[str, bool] = {
     NotificationKind.VISIT_ASSIGNED: True,
     NotificationKind.FAULT_REPORTED: True,
     NotificationKind.FAULT_EMERGENCY: True,
+    NotificationKind.FAULT_ESCALATED: True,
     NotificationKind.FAULT_ASSIGNED: True,
     NotificationKind.FAULT_RESOLVED: False,
     NotificationKind.INSPECTION_DUE: True,
@@ -134,6 +136,9 @@ EMAIL_DEFAULTS: dict[str, bool] = {
 EMAIL_ALWAYS: frozenset[str] = frozenset(
     {
         NotificationKind.FAULT_EMERGENCY,
+        # The same trapped passenger, with nobody sent yet: if the first
+        # notice was missed, this one must not be missable too.
+        NotificationKind.FAULT_ESCALATED,
         NotificationKind.CORRECTION_DEADLINE_PASSED,
         NotificationKind.INSPECTION_RED_LABEL,
     }

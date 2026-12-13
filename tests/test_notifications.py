@@ -100,6 +100,13 @@ SAMPLE_DATA: dict[str, dict[str, object]] = {
         "channel": "staff",
         "description": "Kabinde biri mahsur",
     },
+    NotificationKind.FAULT_ESCALATED: {
+        "reference": "K7M2QX",
+        "elevator_name": "A Blok",
+        "building_name": "Yıldız Sitesi",
+        "priority": "emergency",
+        "minutes": 15,
+    },
     NotificationKind.FAULT_ASSIGNED: {
         "reference": "K7M2QX",
         "elevator_name": "A Blok",
@@ -180,6 +187,7 @@ INSPECTION_KINDS = {
 FAULT_KINDS = {
     NotificationKind.FAULT_REPORTED,
     NotificationKind.FAULT_EMERGENCY,
+    NotificationKind.FAULT_ESCALATED,
     NotificationKind.FAULT_ASSIGNED,
     NotificationKind.FAULT_RESOLVED,
 }
