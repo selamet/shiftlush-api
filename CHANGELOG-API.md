@@ -851,6 +851,12 @@ carried as compatibility shims nobody will ever remove.
     removing or repricing a line on a contract that is not draft or active),
     `ELEVATOR_OF_ANOTHER_CUSTOMER`.
 
+- **The customer on each visit, and an attention filter** (GH-174).
+  - Every visit read carries `customer` (id) and `customer_name`, from the
+    lift's building.
+  - `GET /maintenance-visits/?attention=true` lists visits with at least one
+    `attention_needed` answer; `false` lists the rest.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on
@@ -983,6 +989,10 @@ carried as compatibility shims nobody will ever remove.
   - A lift whose contract ends (termination, expiry, renewal without carrying)
     or that is taken off becomes `uncontracted` only if it was `active`. A
     sealed, suspended or out-of-service lift keeps its status.
+
+- **A visit cannot be dated after today** (GH-174). `visit_date` later than
+  the firm's local today is `400` with `VISIT_DATE_IN_FUTURE` on `visit_date`,
+  on create and on update. Earlier days are still accepted.
 
 ### Corrected
 
