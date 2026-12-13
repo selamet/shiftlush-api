@@ -24,6 +24,7 @@ from apps.users.models import Role, User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from tests import test_maintenance_visits
+from tests.visit_forms import monthly_form
 
 visit_fixture = test_maintenance_visits.visit_fixture
 PASSWORD = test_maintenance_visits.PASSWORD
@@ -66,6 +67,7 @@ def record_visit(owner: User, elevator: Any, contract: Any, day: date) -> Any:
             "visit_date": str(day),
             "status": VisitStatus.COMPLETED,
             "signature_status": "not_present",
+            **monthly_form(elevator.company_id),
         },
         format="json",
     )

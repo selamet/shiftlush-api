@@ -31,6 +31,7 @@ from core.context import company_context, system_context
 from core.error_codes import ErrorCode
 from core.permission_catalogue import READ, WRITE
 from tests.test_faults import PASSWORD, Shop, told
+from tests.visit_forms import monthly_form
 
 TODAY = date.today()
 
@@ -241,11 +242,14 @@ class TestAScopedRole:
             "visit_date": str(TODAY),
             "status": VisitStatus.COMPLETED,
             "signature_status": "not_present",
+            **monthly_form(shop.company),
         }
 
-        mine = api_for(scoped).post(reverse("maintenance-visit-list"), body)
+        mine = api_for(scoped).post(reverse("maintenance-visit-list"), body, format="json")
         theirs = api_for(scoped).post(
-            reverse("maintenance-visit-list"), {**body, "technician": str(shop.tech.id)}
+            reverse("maintenance-visit-list"),
+            {**body, "technician": str(shop.tech.id)},
+            format="json",
         )
 
         assert mine.status_code == 201, mine.data

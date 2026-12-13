@@ -21,6 +21,7 @@ from apps.users.services import issue_tokens, register_company
 from core.models import CompanyOwnedModel
 from tests import test_maintenance_visits
 from tests.test_pagination_ordering import _routed_views
+from tests.visit_forms import monthly_form
 
 visit_fixture = test_maintenance_visits.visit_fixture
 
@@ -46,6 +47,7 @@ class TestTheFiltersWork:
                 "visit_date": str(date.today()),
                 "status": "completed",
                 "signature_status": "not_present",
+                **monthly_form(elevator.company_id),
             },
             format="json",
         )

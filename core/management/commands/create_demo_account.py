@@ -53,6 +53,7 @@ from django.db import transaction
 
 from apps.companies.models import Company
 from apps.ledger.services import create_default_cash_account
+from apps.maintenance.templates import seed_default_template
 from apps.users.models import Role, User
 from apps.users.roles import seed_company_roles
 from core import demo, demo_activity
@@ -151,6 +152,7 @@ class Command(BaseCommand):
             )
             # Every firm has a till from its first day (F0), this one included.
             create_default_cash_account(company)
+            seed_default_template(company.id)
             return company, True
 
     def _fill(self, company: Company) -> None:

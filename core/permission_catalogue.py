@@ -175,6 +175,16 @@ _RESOURCES: list[Resource] = [
     # resource_by_action on MaintenanceVisitViewSet, the same mechanism the
     # QR-label endpoint uses to split "print" from "edit the elevator".
     _resource("maintenance_visit_edit", "work", write={OWNER, ADMIN}, delete=True),
+    # The firm's maintenance form (periods and items). Everyone who fills a
+    # visit reads it; only the owner and admin shape it. Archiving a period or
+    # an item is the delete.
+    _resource(
+        "checklist_template",
+        "work",
+        read={OWNER, ADMIN, OPS, TECH},
+        write={OWNER, ADMIN},
+        delete=True,
+    ),
     # The monthly plan (M3). A technician reads it - it is their work list,
     # narrowed in PlannedVisitViewSet to their own rows and the unassigned rows
     # of their customers - but deciding who goes where is the office's. One

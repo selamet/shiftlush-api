@@ -284,6 +284,8 @@ def test_every_guarded_route_names_an_action_its_resource_has():
         ("OpeningBalanceViewSet", "ledger_admin"),
         ("InvoiceDraftViewSet", "invoice"),
         ("PortalAccountViewSet", "portal_access"),
+        ("PeriodArchiveView", "checklist_template"),
+        ("ItemArchiveView", "checklist_template"),
     ],
 )
 def test_removing_or_voiding_a_record_is_delete(view, resource):

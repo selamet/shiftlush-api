@@ -181,7 +181,9 @@ class RolePermission(permissions.BasePermission):
             return True
 
         overrides = getattr(view, "resource_by_action", {})
-        override = overrides.get(getattr(view, "action", None))
+        # A plain APIView has no action name; its handlers are its methods, so
+        # that is the name it overrides under.
+        override = overrides.get(getattr(view, "action", None) or method)
         if isinstance(override, tuple):
             resource, action = override
         else:

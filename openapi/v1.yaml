@@ -28,6 +28,7 @@ paths:
           - photo
           - signature
           - signed_contract
+          - technician_signature
         description: |-
           * `photo` - Photo
           * `ce_certificate` - CE certificate
@@ -37,6 +38,7 @@ paths:
           * `inspection_report` - Inspection report
           * `logo` - Logo
           * `signature` - Signature
+          * `technician_signature` - Technician signature
           * `monthly_report` - Monthly report
           * `other` - Other
       - in: query
@@ -1195,6 +1197,34 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/contracts/{id}/activate/:
+    post:
+      operationId: contracts_activate_create
+      description: |-
+        Activate a draft contract.
+
+        Moves a `draft` contract to `active`, which is what lets a maintenance
+        visit be recorded against it. Any other status is a 422
+        `CONTRACT_NOT_DRAFT`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this contract.
+        required: true
+      tags:
+      - contracts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractRead'
+          description: ''
   /api/v1/contracts/{id}/elevators/:
     post:
       operationId: contracts_elevators_create
@@ -1345,6 +1375,174 @@ paths:
               schema:
                 $ref: '#/components/schemas/ContractRead'
           description: ''
+  /api/v1/customer-addresses/:
+    get:
+      operationId: customer_addresses_list
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: is_billing
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - customer-addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerAddressReadList'
+          description: ''
+    post:
+      operationId: customer_addresses_create
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
+      tags:
+      - customer-addresses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerAddressWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerAddressWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerAddressWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerAddressRead'
+          description: ''
+  /api/v1/customer-addresses/{id}/:
+    get:
+      operationId: customer_addresses_retrieve
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer address.
+        required: true
+      tags:
+      - customer-addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerAddressRead'
+          description: ''
+    patch:
+      operationId: customer_addresses_partial_update
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer address.
+        required: true
+      tags:
+      - customer-addresses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerAddressWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerAddressWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerAddressWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerAddressRead'
+          description: ''
+    delete:
+      operationId: customer_addresses_destroy
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer address.
+        required: true
+      tags:
+      - customer-addresses
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/customer-contacts/:
     get:
       operationId: customer_contacts_list
@@ -1972,6 +2170,75 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/customers/{id}/addresses/:
+    get:
+      operationId: customers_addresses_list
+      description: The addresses of this customer, the billing one first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerAddressReadList'
+          description: ''
+    post:
+      operationId: customers_addresses_create
+      description: Add an address to this customer. The customer comes from the path.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerAddressNestedWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerAddressNestedWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerAddressNestedWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerAddressRead'
+          description: ''
   /api/v1/customers/{id}/contacts/:
     get:
       operationId: customers_contacts_list
@@ -5296,11 +5563,39 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/maintenance-visits/{id}/form.pdf/:
+    get:
+      operationId: maintenance_visits_form.pdf_retrieve
+      description: The visit's A4 form, rendered on request. `503` where the renderer
+        is missing.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance visit.
+        required: true
+      tags:
+      - maintenance-visits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/maintenance-visits/{id}/set-checklist/:
     post:
       operationId: maintenance_visits_set_checklist_create
       description: |-
-        Replace this visit's checklist rows with exactly what is sent.
+        Correct this visit's checklist.
+
+        A legacy visit's rows are replaced with exactly what is sent; a visit
+        recorded on the firm's form has the answers named updated in place.
 
         A second call, matching how Contract's elevators are managed via
         add-elevators rather than nested inside the contract payload - see
@@ -5408,6 +5703,222 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TechnicianOption'
+          description: ''
+  /api/v1/maintenance/checklist-template/:
+    get:
+      operationId: maintenance_checklist_template_retrieve
+      description: 'The firm''s one maintenance form: live periods, live items, in
+        form order.'
+      parameters:
+      - in: query
+        name: elevator
+        schema:
+          type: string
+          format: uuid
+        description: Also suggest the period for this lift's next visit.
+      tags:
+      - maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistTemplate'
+          description: ''
+  /api/v1/maintenance/checklist-template/items/:
+    post:
+      operationId: maintenance_checklist_template_items_create
+      tags:
+      - maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ItemCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ItemCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemEdit'
+          description: ''
+  /api/v1/maintenance/checklist-template/items/{id}/:
+    patch:
+      operationId: maintenance_checklist_template_items_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedItemPatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedItemPatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedItemPatchRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemEdit'
+          description: ''
+  /api/v1/maintenance/checklist-template/items/{id}/archive/:
+    post:
+      operationId: maintenance_checklist_template_items_archive
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemEdit'
+          description: ''
+  /api/v1/maintenance/checklist-template/periods/:
+    post:
+      operationId: maintenance_checklist_template_periods_create
+      tags:
+      - maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PeriodCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PeriodCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PeriodCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeriodEdit'
+          description: ''
+  /api/v1/maintenance/checklist-template/periods/{id}/:
+    patch:
+      operationId: maintenance_checklist_template_periods_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPeriodPatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPeriodPatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPeriodPatchRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeriodEdit'
+          description: ''
+  /api/v1/maintenance/checklist-template/periods/{id}/archive/:
+    post:
+      operationId: maintenance_checklist_template_periods_archive
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeriodEdit'
+          description: ''
+  /api/v1/maintenance/checklist-template/periods/{id}/reorder/:
+    post:
+      operationId: maintenance_checklist_template_periods_reorder
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReorderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReorderRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ItemEdit'
           description: ''
   /api/v1/neighborhoods/:
     get:
@@ -6570,6 +7081,31 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalVisit'
           description: ''
+  /api/v1/portal/visits/{id}/form.pdf/:
+    get:
+      operationId: portal_visits_form.pdf_retrieve
+      description: The A4 form of one of the customer's visits, as the office reads
+        it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this maintenance visit.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/provinces/:
     get:
       operationId: provinces_list
@@ -7149,6 +7685,7 @@ components:
       - inspection_report
       - logo
       - signature
+      - technician_signature
       - monthly_report
       - other
       type: string
@@ -7161,6 +7698,7 @@ components:
         * `inspection_report` - Inspection report
         * `logo` - Logo
         * `signature` - Signature
+        * `technician_signature` - Technician signature
         * `monthly_report` - Monthly report
         * `other` - Other
     AttachmentConfirmRequest:
@@ -7329,6 +7867,14 @@ components:
           type: string
           readOnly: true
           nullable: true
+        district_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        province_id:
+          type: integer
+          readOnly: true
+          nullable: true
         district_name:
           type: string
           readOnly: true
@@ -7389,6 +7935,7 @@ components:
       - created_at
       - customer_id
       - customer_name
+      - district_id
       - district_name
       - elevator_count
       - floor_count
@@ -7399,6 +7946,7 @@ components:
       - name
       - neighborhood_id
       - neighborhood_name
+      - province_id
       - province_name
       - street
       - type
@@ -7648,6 +8196,37 @@ components:
       description: |-
         * `in` - In
         * `out` - Out
+    ChecklistTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        loaded_at:
+          type: string
+          format: date-time
+          description: 'The server''s clock when this was read: the moment the form
+            a visit is filled from was current.'
+        periods:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplatePeriod'
+        suggested_period:
+          type: string
+          format: uuid
+          description: 'With ?elevator: the period this lift''s next visit most likely
+            is.'
+        periodic_history:
+          type: boolean
+          description: 'With ?elevator: false when the lift has no completed periodic
+            visit, so the suggestion is only the shortest period.'
+      required:
+      - id
+      - loaded_at
+      - name
+      - periods
     CollectionApplication:
       type: object
       properties:
@@ -7898,6 +8477,14 @@ components:
           type: string
           readOnly: true
           nullable: true
+        district_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        province_id:
+          type: integer
+          readOnly: true
+          nullable: true
         district_name:
           type: string
           readOnly: true
@@ -7949,6 +8536,7 @@ components:
       - created_at
       - customer_id
       - customer_name
+      - district_id
       - district_name
       - elevator_count
       - id
@@ -7958,6 +8546,7 @@ components:
       - neighborhood_id
       - neighborhood_name
       - notes
+      - province_id
       - province_name
       - street
       - updated_at
@@ -8319,6 +8908,10 @@ components:
           type: string
           format: date
           readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ContractStatus'
+          readOnly: true
         unit_price:
           type: string
           format: decimal
@@ -8329,6 +8922,7 @@ components:
       - end_date
       - id
       - scope
+      - status
       - unit_price
     CurrentUser:
       type: object
@@ -8426,6 +9020,199 @@ components:
       - balance
       - currency
       - id
+    CustomerAddressNestedWriteRequest:
+      type: object
+      description: |-
+        The same address, created under `/customers/{id}/addresses`.
+
+        `customer` is gone from the field list, so `StrictMixin` refuses a body that
+        names it; the path is the source.
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+        neighborhood:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        street:
+          type: string
+          maxLength: 150
+        building_number:
+          type: string
+          maxLength: 20
+        unit_number:
+          type: string
+          maxLength: 20
+        address_note:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        is_billing:
+          type: boolean
+      required:
+      - label
+    CustomerAddressRead:
+      type: object
+      description: |-
+        The named address behind a `neighborhood` foreign key.
+
+        Every one of these keys is nullable — a record can be entered before anyone
+        knows where it is — so the fields are declared nullable too. Without that
+        the contract promises a string on rows that hold nothing, a generated client
+        reads the field as always present, and the screen prints an empty line
+        without anything having failed.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        neighborhood_id:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+          readOnly: true
+        neighborhood_name:
+          type: string
+          readOnly: true
+          nullable: true
+        district_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        district_name:
+          type: string
+          readOnly: true
+          nullable: true
+        province_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        province_name:
+          type: string
+          readOnly: true
+          nullable: true
+        street:
+          type: string
+          readOnly: true
+        building_number:
+          type: string
+          readOnly: true
+        unit_number:
+          type: string
+          readOnly: true
+        address_note:
+          type: string
+          readOnly: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        is_billing:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - address_note
+      - building_number
+      - created_at
+      - customer_id
+      - district_id
+      - district_name
+      - id
+      - is_billing
+      - label
+      - latitude
+      - longitude
+      - neighborhood_id
+      - neighborhood_name
+      - province_id
+      - province_name
+      - street
+      - unit_number
+      - updated_at
+    CustomerAddressWriteRequest:
+      type: object
+      description: |-
+        Rejects fields the serializer does not declare.
+
+        DRF ignores them, so a mistyped key returns 200 and the value silently
+        never arrives.
+      properties:
+        customer:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+        neighborhood:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        street:
+          type: string
+          maxLength: 150
+        building_number:
+          type: string
+          maxLength: 20
+        unit_number:
+          type: string
+          maxLength: 20
+        address_note:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        is_billing:
+          type: boolean
+      required:
+      - customer
+      - label
     CustomerContactNestedWriteRequest:
       type: object
       description: |-
@@ -8555,14 +9342,6 @@ components:
       - full_name
     CustomerRead:
       type: object
-      description: |-
-        The named address behind a `neighborhood` foreign key.
-
-        Every one of these keys is nullable — a record can be entered before anyone
-        knows where it is — so the fields are declared nullable too. Without that
-        the contract promises a string on rows that hold nothing, a generated client
-        reads the field as always present, and the screen prints an empty line
-        without anything having failed.
       properties:
         id:
           type: string
@@ -8588,34 +9367,6 @@ components:
           type: string
           format: email
           readOnly: true
-        neighborhood_id:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
-          nullable: true
-          readOnly: true
-        neighborhood_name:
-          type: string
-          readOnly: true
-          nullable: true
-        district_name:
-          type: string
-          readOnly: true
-          nullable: true
-        province_name:
-          type: string
-          readOnly: true
-          nullable: true
-        street:
-          type: string
-          readOnly: true
-        building_number:
-          type: string
-          readOnly: true
-        unit_number:
-          type: string
-          readOnly: true
         notes:
           type: string
           readOnly: true
@@ -8626,6 +9377,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CustomerContactRead'
+          readOnly: true
+        addresses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerAddressRead'
           readOnly: true
         building_count:
           type: integer
@@ -8652,26 +9408,20 @@ components:
           format: date-time
           readOnly: true
       required:
+      - addresses
       - building_count
-      - building_number
       - contacts
       - created_at
-      - district_name
       - elevator_count
       - email
       - id
       - is_active
       - legal_name
-      - neighborhood_id
-      - neighborhood_name
       - notes
       - phone
-      - province_name
-      - street
       - tax_number
       - tax_office
       - type
-      - unit_number
       - updated_at
     CustomerReportRead:
       type: object
@@ -8777,21 +9527,6 @@ components:
             maxLength: 150
           - type: string
             maxLength: 0
-        neighborhood:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
-          nullable: true
-        street:
-          type: string
-          maxLength: 150
-        building_number:
-          type: string
-          maxLength: 20
-        unit_number:
-          type: string
-          maxLength: 20
         notes:
           type: string
         is_active:
@@ -9892,6 +10627,44 @@ components:
       - date_from
       - date_to
       - period
+    FormAnswerRequest:
+      type: object
+      description: 'One answer on a visit: to an item of the firm''s form, or a legacy
+        fixed-list key.'
+      properties:
+        template_item:
+          type: string
+          format: uuid
+          description: An item of the firm's form (GET /maintenance/checklist-template/).
+        item:
+          allOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          description: |-
+            Deprecated: the legacy fixed-list key. Refused when a visit is created; only corrects a visit recorded before the firm's form.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
+        result:
+          $ref: '#/components/schemas/MaintenanceChecklistResult'
+        note:
+          type: string
+          default: ''
+      required:
+      - result
     GeocodeMatch:
       type: object
       description: One level of the address, resolved to a row the client can select.
@@ -10522,6 +11295,47 @@ components:
         * `issued` - Issued
         * `paid` - Paid
         * `cancelled` - Cancelled
+    ItemCreateRequest:
+      type: object
+      properties:
+        period:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - label
+      - period
+    ItemEdit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        period:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          maxLength: 200
+        order:
+          type: integer
+          readOnly: true
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - archived_at
+      - id
+      - label
+      - order
+      - period
     LabelRequestRequest:
       type: object
       description: |-
@@ -10656,27 +11470,101 @@ components:
           type: string
           format: uuid
           readOnly: true
+        template_item:
+          type: string
+          format: uuid
+          nullable: true
+        label:
+          type: string
+          maxLength: 200
+        section:
+          type: string
+          maxLength: 60
+        order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         item:
-          $ref: '#/components/schemas/MaintenanceChecklistItem'
+          nullable: true
+          description: |-
+            Deprecated: the legacy fixed-list key, null for answers to the firm's own form. Read `label`.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
+          oneOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         result:
           $ref: '#/components/schemas/MaintenanceChecklistResult'
         note:
           type: string
       required:
       - id
-      - item
       - result
     MaintenanceVisitItemRequest:
       type: object
       properties:
+        template_item:
+          type: string
+          format: uuid
+          nullable: true
+        label:
+          type: string
+          maxLength: 200
+        section:
+          type: string
+          maxLength: 60
+        order:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
         item:
-          $ref: '#/components/schemas/MaintenanceChecklistItem'
+          nullable: true
+          description: |-
+            Deprecated: the legacy fixed-list key, null for answers to the firm's own form. Read `label`.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
+          oneOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          - $ref: '#/components/schemas/BlankEnum'
+          - $ref: '#/components/schemas/NullEnum'
         result:
           $ref: '#/components/schemas/MaintenanceChecklistResult'
         note:
           type: string
       required:
-      - item
       - result
     MaintenanceVisitRead:
       type: object
@@ -10750,6 +11638,43 @@ components:
           description: signed, pending (signed, image not arrived yet), not_present,
             declined, or none (recorded before signatures existed).
           readOnly: true
+        checklist_period:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        period_name:
+          type: string
+          readOnly: true
+        started_at:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        risk_notes:
+          type: string
+          readOnly: true
+        drive_type:
+          allOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          readOnly: true
+        serial_number:
+          type: string
+          readOnly: true
+        technician_signature_status:
+          allOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
+          readOnly: true
+        technician_signature_state:
+          allOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStateEnum'
+          description: signed, pending (marked signed, image not arrived yet) or none.
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -10760,22 +11685,31 @@ components:
           readOnly: true
       required:
       - amended_after_signature
+      - checklist_period
       - contract
       - created_at
+      - drive_type
       - elevator
       - elevator_name
+      - finished_at
       - id
       - items
       - parts_replaced
+      - period_name
+      - risk_notes
+      - serial_number
       - signature_state
       - signature_status
       - signed_at
       - signer_name
       - signer_role
+      - started_at
       - status
       - status_note
       - technician
       - technician_name
+      - technician_signature_state
+      - technician_signature_status
       - updated_at
       - visit_date
       - work_notes
@@ -10821,7 +11755,11 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SetChecklistItemRequest'
+            $ref: '#/components/schemas/FormAnswerRequest'
+          description: On create, answers to the form of `checklist_period` as {template_item,
+            result, note}; a completed visit answers every item that was on the form
+            at `template_loaded_at`. The legacy {item, ...} only corrects a visit
+            recorded without a period.
         signature_status:
           oneOf:
           - $ref: '#/components/schemas/SignatureStatusEnum'
@@ -10837,6 +11775,45 @@ components:
           type: string
           format: date-time
           nullable: true
+        checklist_period:
+          type: string
+          format: uuid
+          description: The period of the firm's form this visit was filled from. Required
+            on create for a completed visit and whenever `items` are sent; optional
+            for incomplete and access_denied.
+        template_loaded_at:
+          type: string
+          format: date-time
+          writeOnly: true
+          description: 'The template response''s `loaded_at`, echoed back. Required
+            with `checklist_period`: items added after it are not required, answers
+            to items archived after it are accepted. A time ahead of the server''s
+            counts as now.'
+        started_at:
+          type: string
+          format: time
+          nullable: true
+        finished_at:
+          type: string
+          format: time
+          nullable: true
+        risk_notes:
+          type: string
+        drive_type:
+          oneOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        serial_number:
+          type: string
+          maxLength: 100
+        technician_signature_status:
+          description: |-
+            signed when the technician signed the form; the image follows as an attachment. Required on a completed visit with a period recorded by the technician named on it.
+
+            * `signed` - Signed
+          oneOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
       required:
       - contract
       - elevator
@@ -11604,6 +12581,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ContractRead'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedCustomerAddressReadList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerAddressRead'
         pagination:
           type: object
           required:
@@ -12625,6 +13632,50 @@ components:
           format: int64
         notes:
           type: string
+    PatchedCustomerAddressWriteRequest:
+      type: object
+      description: |-
+        Rejects fields the serializer does not declare.
+
+        DRF ignores them, so a mistyped key returns 200 and the value silently
+        never arrives.
+      properties:
+        customer:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+        neighborhood:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        street:
+          type: string
+          maxLength: 150
+        building_number:
+          type: string
+          maxLength: 20
+        unit_number:
+          type: string
+          maxLength: 20
+        address_note:
+          type: string
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        is_billing:
+          type: boolean
     PatchedCustomerContactWriteRequest:
       type: object
       description: |-
@@ -12694,21 +13745,6 @@ components:
             maxLength: 150
           - type: string
             maxLength: 0
-        neighborhood:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: -9223372036854775808
-          format: int64
-          nullable: true
-        street:
-          type: string
-          maxLength: 150
-        building_number:
-          type: string
-          maxLength: 20
-        unit_number:
-          type: string
-          maxLength: 20
         notes:
           type: string
         is_active:
@@ -12901,6 +13937,13 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+    PatchedItemPatchRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
     PatchedLedgerSettingsRequest:
       type: object
       description: |-
@@ -12946,7 +13989,11 @@ components:
         items:
           type: array
           items:
-            $ref: '#/components/schemas/SetChecklistItemRequest'
+            $ref: '#/components/schemas/FormAnswerRequest'
+          description: On create, answers to the form of `checklist_period` as {template_item,
+            result, note}; a completed visit answers every item that was on the form
+            at `template_loaded_at`. The legacy {item, ...} only corrects a visit
+            recorded without a period.
         signature_status:
           oneOf:
           - $ref: '#/components/schemas/SignatureStatusEnum'
@@ -12962,6 +14009,45 @@ components:
           type: string
           format: date-time
           nullable: true
+        checklist_period:
+          type: string
+          format: uuid
+          description: The period of the firm's form this visit was filled from. Required
+            on create for a completed visit and whenever `items` are sent; optional
+            for incomplete and access_denied.
+        template_loaded_at:
+          type: string
+          format: date-time
+          writeOnly: true
+          description: 'The template response''s `loaded_at`, echoed back. Required
+            with `checklist_period`: items added after it are not required, answers
+            to items archived after it are accepted. A time ahead of the server''s
+            counts as now.'
+        started_at:
+          type: string
+          format: time
+          nullable: true
+        finished_at:
+          type: string
+          format: time
+          nullable: true
+        risk_notes:
+          type: string
+        drive_type:
+          oneOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        serial_number:
+          type: string
+          maxLength: 100
+        technician_signature_status:
+          description: |-
+            signed when the technician signed the form; the image follows as an attachment. Required on a completed visit with a period recorded by the technician named on it.
+
+            * `signed` - Signed
+          oneOf:
+          - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
+          - $ref: '#/components/schemas/BlankEnum'
     PatchedNonConformityEditRequest:
       type: object
       description: |-
@@ -12978,6 +14064,18 @@ components:
         description:
           type: string
           minLength: 1
+    PatchedPeriodPatchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        months:
+          type: integer
+          maximum: 60
+          minimum: 1
+          description: Changeable only while no visit has used the period (409 otherwise).
     PatchedPlannedVisitWriteRequest:
       type: object
       description: |-
@@ -13145,6 +14243,45 @@ components:
       - method
       - note
       - number
+    PeriodCreateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        months:
+          type: integer
+          maximum: 60
+          minimum: 1
+      required:
+      - months
+      - name
+    PeriodEdit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 60
+        months:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        archived_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - archived_at
+      - id
+      - months
+      - name
     PeriodEnum:
       enum:
       - today
@@ -13931,6 +15068,11 @@ components:
           - $ref: '#/components/schemas/PortalFile'
           nullable: true
           readOnly: true
+        technician_signature:
+          allOf:
+          - $ref: '#/components/schemas/PortalFile'
+          nullable: true
+          readOnly: true
       required:
       - amended_after_signature
       - elevator
@@ -13946,21 +15088,55 @@ components:
       - signer_role
       - status
       - technician_first_name
+      - technician_signature
       - visit_date
     PortalVisitItem:
       type: object
       properties:
-        item:
-          allOf:
-          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+        label:
+          type: string
           readOnly: true
+        section:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          readOnly: true
+        item:
+          readOnly: true
+          nullable: true
+          description: |-
+            Deprecated: read `label`.
+
+            * `brake_system` - Brake system
+            * `hoisting_ropes` - Hoisting ropes and cables
+            * `landing_doors` - Landing doors and locks
+            * `car_door_safety_edge` - Car door and safety edge
+            * `limit_switches` - Limit switches
+            * `guide_rail_lubrication` - Guide rail lubrication
+            * `car_lighting` - Car lighting
+            * `emergency_lighting` - Emergency lighting
+            * `emergency_alarm_intercom` - Emergency alarm / intercom
+            * `control_panel_buttons` - Control panel and call buttons
+            * `leveling_accuracy` - Floor leveling accuracy
+            * `overload_device` - Overload sensor
+            * `automatic_rescue_device` - Automatic rescue device (ARD) test
+            * `pit_condition` - Pit condition and cleanliness
+            * `machine_room_condition` - Machine room condition and ventilation
+            * `earthing_grounding` - Earthing / grounding
+          oneOf:
+          - $ref: '#/components/schemas/MaintenanceChecklistItem'
+          - $ref: '#/components/schemas/NullEnum'
         result:
           allOf:
           - $ref: '#/components/schemas/MaintenanceChecklistResult'
           readOnly: true
       required:
       - item
+      - label
+      - order
       - result
+      - section
     PricingTypeEnum:
       enum:
       - per_elevator
@@ -14082,6 +15258,16 @@ components:
       required:
       - end_date
       - start_date
+    ReorderRequest:
+      type: object
+      properties:
+        item_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - item_ids
     ReportPreviewRequest:
       type: object
       description: |-
@@ -14390,19 +15576,6 @@ components:
       - last_used_at
       - signed_in_at
       - user_agent
-    SetChecklistItemRequest:
-      type: object
-      properties:
-        item:
-          $ref: '#/components/schemas/MaintenanceChecklistItem'
-        result:
-          $ref: '#/components/schemas/MaintenanceChecklistResult'
-        note:
-          type: string
-          default: ''
-      required:
-      - item
-      - result
     SignatureStateEnum:
       enum:
       - signed
@@ -14688,6 +15861,57 @@ components:
       - technician
       - technician_name
       - total
+    TechnicianSignatureStateEnum:
+      enum:
+      - signed
+      - pending
+      - none
+      type: string
+    TechnicianSignatureStatusEnum:
+      enum:
+      - signed
+      type: string
+      description: '* `signed` - Signed'
+    TemplateItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        order:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - label
+      - order
+    TemplatePeriod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        months:
+          type: integer
+          readOnly: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateItem'
+          readOnly: true
+      required:
+      - id
+      - items
+      - months
+      - name
     TerminateRequest:
       type: object
       properties:
@@ -15056,9 +16280,15 @@ components:
       - INVALID_PHONE
       - INVALID_POSTAL_CODE
       - END_DATE_BEFORE_START_DATE
+      - FINISHED_BEFORE_STARTED
       - INSTALLATION_DATE_IN_FUTURE
       - PLANNED_DATE_OUTSIDE_PERIOD
       - PLANNED_DATE_IN_PAST
+      - CHECKLIST_INCOMPLETE
+      - CHECKLIST_ITEM_NOT_IN_PERIOD
+      - CHECKLIST_PERIOD_MONTHS_TAKEN
+      - CHECKLIST_LAST_PERIOD
+      - CHECKLIST_REORDER_MISMATCH
       - RECORD_IN_USE
       - DUPLICATE_REGISTRATION_NUMBER
       - DUPLICATE_CONTRACT_NUMBER
@@ -15070,6 +16300,7 @@ components:
       - IDEMPOTENCY_KEY_REQUIRED
       - IDEMPOTENCY_KEY_IN_FLIGHT
       - ELEVATOR_ALREADY_CONTRACTED
+      - CONTRACT_NOT_DRAFT
       - NO_ACTIVE_CONTRACT_FOR_ELEVATOR
       - CONTACT_NOT_OF_CUSTOMER
       - CONTACT_HAS_NO_EMAIL
@@ -15081,6 +16312,7 @@ components:
       - SIGNATURE_CANNOT_BE_DELETED
       - INVOICE_LINES_NEED_PRICE
       - MONTHLY_REPORT_NEEDS_EMAIL
+      - ADDRESS_EMPTY
       - REPORT_NO_RECIPIENT
       - REPORT_FILE_CANNOT_BE_DELETED
       - CATEGORY_NOT_UPLOADABLE
@@ -15128,9 +16360,15 @@ components:
         * `INVALID_PHONE` - Phone number is not a valid Turkish number
         * `INVALID_POSTAL_CODE` - Postal code must be five digits
         * `END_DATE_BEFORE_START_DATE` - End date must be after the start date
+        * `FINISHED_BEFORE_STARTED` - A visit cannot finish before it started; one that crosses midnight is not supported
         * `INSTALLATION_DATE_IN_FUTURE` - Installation date cannot be in the future
         * `PLANNED_DATE_OUTSIDE_PERIOD` - A planned visit's day must fall inside its month
         * `PLANNED_DATE_IN_PAST` - A visit cannot be planned for a past day
+        * `CHECKLIST_INCOMPLETE` - A completed visit answers every item its period listed when the form was loaded
+        * `CHECKLIST_ITEM_NOT_IN_PERIOD` - The answered item is not on the form of the visit's period
+        * `CHECKLIST_PERIOD_MONTHS_TAKEN` - The form already has a live period of that many months
+        * `CHECKLIST_LAST_PERIOD` - The form needs at least one live period, so the last one cannot be archived
+        * `CHECKLIST_REORDER_MISMATCH` - The list must name each live item of the period exactly once
         * `RECORD_IN_USE` - Record is referenced by other records
         * `DUPLICATE_REGISTRATION_NUMBER` - Registration number already exists for this company
         * `DUPLICATE_CONTRACT_NUMBER` - Contract number already exists for this company
@@ -15142,6 +16380,7 @@ components:
         * `IDEMPOTENCY_KEY_REQUIRED` - This request must carry an Idempotency-Key header
         * `IDEMPOTENCY_KEY_IN_FLIGHT` - A request with this Idempotency-Key is still being processed; retry later
         * `ELEVATOR_ALREADY_CONTRACTED` - Elevator is already covered by an open contract
+        * `CONTRACT_NOT_DRAFT` - Only a draft contract can be activated
         * `NO_ACTIVE_CONTRACT_FOR_ELEVATOR` - The named contract is not active or does not cover this elevator
         * `CONTACT_NOT_OF_CUSTOMER` - The contact does not belong to this customer
         * `CONTACT_HAS_NO_EMAIL` - The contact has no e-mail address to send a portal invitation to
@@ -15153,6 +16392,7 @@ components:
         * `SIGNATURE_CANNOT_BE_DELETED` - A visit's signature is kept for good and cannot be deleted
         * `INVOICE_LINES_NEED_PRICE` - Every line needs a price before the draft can be issued
         * `MONTHLY_REPORT_NEEDS_EMAIL` - A contact without an e-mail address cannot receive the monthly report
+        * `ADDRESS_EMPTY` - An address needs a neighbourhood, a street, a number or a note
         * `REPORT_NO_RECIPIENT` - Nobody on this customer is set to receive the monthly report
         * `REPORT_FILE_CANNOT_BE_DELETED` - A monthly report's file belongs to the report and cannot be deleted
         * `CATEGORY_NOT_UPLOADABLE` - Files of this category are made by the server and cannot be uploaded

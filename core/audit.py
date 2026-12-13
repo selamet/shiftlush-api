@@ -7,7 +7,8 @@ diff answers it with one query.
 
 A caveat that has to be respected everywhere else: signals do not fire for
 `bulk_create`, `bulk_update` or `QuerySet.update()`. Business code therefore
-does not use them. The one place that does is the address loader, and that is
+does not use them, except through `bulk_create_audited`, which writes the
+entries itself. The one other place that does is the address loader, and that is
 correct — reference data is not a business record, and auditing 50,000
 unchanged rows every year would bury the entries that matter.
 """
@@ -167,6 +168,38 @@ def _write(instance: models.Model, action: str, old: dict[str, Any], new: dict[s
         ip_address=actor.ip_address,
         user_agent=actor.user_agent[:255],
     )
+
+
+def bulk_create_audited[M: models.Model](model: type[M], instances: list[M]) -> list[M]:
+    """`bulk_create` that still files a CREATE entry per row, in two queries.
+
+    For business rows made many at once (a visit's answers to a 66-item form):
+    the save signal does not fire for `bulk_create`, so the entries `on_save`
+    would have written are written here, in one INSERT. Every instance needs
+    its primary key before the call (the UUID default gives it one).
+    """
+    created = model._default_manager.bulk_create(instances)
+    if f"{model._meta.app_label}.{model._meta.object_name}" in EXCLUDED_MODELS:
+        return created
+    actor = get_current_actor()
+    entries = [
+        AuditLog(
+            company_id=instance.company_id,  # type: ignore[attr-defined]
+            user_id=actor.user_id,
+            table_name=instance._meta.db_table,
+            record_id=instance.pk,
+            action=AuditAction.CREATE,
+            old_values=None,
+            new_values=_snapshot(instance) or None,
+            ip_address=actor.ip_address,
+            user_agent=actor.user_agent[:255],
+        )
+        for instance in created
+        if getattr(instance, "company_id", None) is not None
+    ]
+    if entries:
+        AuditLog.objects.bulk_create(entries)
+    return created
 
 
 def on_save(

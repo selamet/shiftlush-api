@@ -73,7 +73,7 @@ class VisitLine:
     date: Day
     technician_first_name: str
     status: str
-    #: (checklist item key, note) for each item marked "attention needed".
+    #: (item label as answered, note) for each item marked "attention needed".
     attention: list[tuple[str, str]]
     parts: str
     signature_state: str
@@ -255,7 +255,7 @@ def _visit_lines(
                 technician_first_name=visit.technician.first_name,
                 status=visit.status,
                 attention=[
-                    (item.item, item.note)
+                    (item.label, item.note)
                     for item in visit.items.all()
                     if item.result == ChecklistResult.ATTENTION_NEEDED
                 ],

@@ -88,6 +88,10 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: set(),
         WRITE: {Role.OWNER, Role.ADMIN},
     },
+    "checklist_template": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+        WRITE: {Role.OWNER, Role.ADMIN},
+    },
     # The monthly plan (M3). A technician reads it — it is their work list,
     # narrowed in PlannedVisitViewSet to their own rows and the unassigned rows
     # of their customers — but deciding who goes where is the office's. One
