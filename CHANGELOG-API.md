@@ -833,6 +833,24 @@ carried as compatibility shims nobody will ever remove.
   pagination envelope. The collection is bounded by the number of devices one
   person is signed in on.
 
+- **Contract lifecycle** (GH-172).
+  - `POST /contracts/{id}/renew/` takes `activate` (default `false`). With
+    `true` the successor is activated in the same request, under the checks of
+    `/activate`; if it cannot be, the whole renewal is refused and nothing
+    changes. This is how a renewal leaves no day on which a lift refuses a visit.
+  - Renewing an **expired** contract carries the lifts it let go at expiry
+    (unless `carry_elevators` is `false`), except a lift another contract has
+    taken since or one that was taken off before the contract ended.
+  - `PATCH /contracts/{id}/elevators/{elevator_id}/` with `{unit_price}` changes
+    the price of an open line; a draft invoice already made keeps the old one.
+  - `GET /contracts/` filters `end_date_after` and `end_date_before`
+    (inclusive), for "ending in the next N days".
+  - New error codes, all `422`: `CONTRACT_HAS_NO_ELEVATORS`,
+    `CONTRACT_VAT_MISSING`, `CONTRACT_ALREADY_ENDED` (activation and renewal
+    with `activate`), `CONTRACT_NOT_RENEWABLE`, `CONTRACT_CLOSED` (adding,
+    removing or repricing a line on a contract that is not draft or active),
+    `ELEVATOR_OF_ANOTHER_CUSTOMER`.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on
@@ -953,6 +971,18 @@ carried as compatibility shims nobody will ever remove.
   weakened — a token from an ended session cannot be exchanged for anything, so
   the blanket revocation it used to trigger was taking out sessions the replay
   had never reached.
+
+- **Contract rules a client could rely on being absent** (GH-172).
+  - `status` is no longer accepted on `POST`/`PATCH /contracts/`; it is `400`
+    as an unknown field. Status changes only through `/activate`, `/renew`,
+    `/terminate` and the expiry job.
+  - Renewing a `draft` contract is now `422 CONTRACT_NOT_RENEWABLE`; renewing a
+    terminated or renewed one returns that code instead of `VALIDATION_ERROR`.
+  - Activation refuses a contract with no open line, no VAT rate, or an end
+    date in the past.
+  - A lift whose contract ends (termination, expiry, renewal without carrying)
+    or that is taken off becomes `uncontracted` only if it was `active`. A
+    sealed, suspended or out-of-service lift keeps its status.
 
 ### Corrected
 

@@ -10,7 +10,6 @@ from apps.contracts.models import (
     BillingPeriod,
     Contract,
     ContractElevator,
-    ContractStatus,
     PricingType,
     Scope,
     VatStatus,
@@ -199,7 +198,9 @@ class ContractReadSerializer(serializers.ModelSerializer[Contract]):
 
 
 class ContractWriteSerializer(StrictMixin, serializers.ModelSerializer[Contract]):
-    status = serializers.ChoiceField(choices=ContractStatus.choices, required=False)
+    # No `status`: every change of status has its own endpoint (activate,
+    # renew, terminate) or job (expiry), each with the side effects and checks
+    # that go with it. A writable status skipped all of them.
     scope = serializers.ChoiceField(choices=Scope.choices)
     pricing_type = serializers.ChoiceField(choices=PricingType.choices)
     billing_period = serializers.ChoiceField(choices=BillingPeriod.choices, required=False)
@@ -226,7 +227,6 @@ class ContractWriteSerializer(StrictMixin, serializers.ModelSerializer[Contract]
         fields = [
             "customer",
             "contract_number",
-            "status",
             "scope",
             "start_date",
             "end_date",
@@ -240,14 +240,6 @@ class ContractWriteSerializer(StrictMixin, serializers.ModelSerializer[Contract]
             "notes",
         ]
         extra_kwargs = {"contract_number": {"required": False}}
-
-    def validate_status(self, value: str) -> str:
-        # Both of these are reached through their own endpoint, because each has
-        # side effects across three tables. Allowing them here would make those
-        # effects the client's responsibility.
-        if value in (ContractStatus.TERMINATED, ContractStatus.RENEWED):
-            raise serializers.ValidationError(code=ErrorCode.STATUS_NOT_USER_SELECTABLE)
-        return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs = super().validate(attrs)
@@ -286,3 +278,13 @@ class RenewSerializer(StrictMixin, serializers.Serializer[Any]):
     end_date = serializers.DateField()
     carry_elevators = serializers.BooleanField(default=True)
     copy_terms = serializers.BooleanField(default=True)
+    # Off by default, which is how renewal has always behaved: the successor is
+    # a draft. On, it is activated in the same step, under the same checks as
+    # POST /activate, so the lifts are never without an active contract.
+    activate = serializers.BooleanField(default=False)
+
+
+class UnitPriceSerializer(StrictMixin, serializers.Serializer[Any]):
+    unit_price = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0"), allow_null=True
+    )

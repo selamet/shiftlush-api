@@ -111,6 +111,30 @@ class ErrorCode(models.TextChoices):
         "Elevator is already covered by an open contract",
     )
     CONTRACT_NOT_DRAFT = ("CONTRACT_NOT_DRAFT", "Only a draft contract can be activated")
+    CONTRACT_HAS_NO_ELEVATORS = (
+        "CONTRACT_HAS_NO_ELEVATORS",
+        "A contract that covers no elevator cannot be activated",
+    )
+    CONTRACT_VAT_MISSING = (
+        "CONTRACT_VAT_MISSING",
+        "A contract with no VAT rate cannot be activated",
+    )
+    CONTRACT_ALREADY_ENDED = (
+        "CONTRACT_ALREADY_ENDED",
+        "A contract whose end date has passed cannot be activated",
+    )
+    CONTRACT_NOT_RENEWABLE = (
+        "CONTRACT_NOT_RENEWABLE",
+        "Only an active or expired contract can be renewed",
+    )
+    CONTRACT_CLOSED = (
+        "CONTRACT_CLOSED",
+        "Elevators can only be changed on a draft or active contract",
+    )
+    ELEVATOR_OF_ANOTHER_CUSTOMER = (
+        "ELEVATOR_OF_ANOTHER_CUSTOMER",
+        "The elevator belongs to another customer than the contract's",
+    )
     NO_ACTIVE_CONTRACT_FOR_ELEVATOR = (
         "NO_ACTIVE_CONTRACT_FOR_ELEVATOR",
         "The named contract is not active or does not cover this elevator",
