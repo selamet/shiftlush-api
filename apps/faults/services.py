@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 from django.db import IntegrityError, transaction
@@ -468,16 +469,47 @@ def resolve(
 
 
 @transaction.atomic
-def close(fault: Fault, *, by: User) -> Fault:
-    """The office has checked the work. Billing (M7) reads only closed faults."""
+def close(
+    fault: Fault,
+    *,
+    by: User,
+    labour_amount: Decimal | None = None,
+    parts_amount: Decimal | None = None,
+) -> Fault:
+    """The office has checked the work. Billing (M7) reads only closed faults.
+
+    The amounts, net of VAT, are what the repair is billed at: given, the
+    fault's invoice line arrives priced instead of waiting for the accountant.
+    Left out, an amount already stated stays.
+    """
     fault = _locked(fault)
     if fault.status != FaultStatus.RESOLVED:
         raise _refuse()
     fault.status = FaultStatus.CLOSED
     fault.closed_at = timezone.now()
+    if labour_amount is not None:
+        fault.labour_amount = labour_amount
+    if parts_amount is not None:
+        fault.parts_amount = parts_amount
     fault.updated_by = by
-    fault.save(update_fields=["status", "closed_at", "updated_by", "updated_at"])
+    fault.save(
+        update_fields=[
+            "status",
+            "closed_at",
+            "labour_amount",
+            "parts_amount",
+            "updated_by",
+            "updated_at",
+        ]
+    )
     return fault
+
+
+def repair_price(fault: Fault) -> Decimal | None:
+    """Labour plus parts, or None when neither was stated."""
+    if fault.labour_amount is None and fault.parts_amount is None:
+        return None
+    return (fault.labour_amount or Decimal("0")) + (fault.parts_amount or Decimal("0"))
 
 
 @transaction.atomic

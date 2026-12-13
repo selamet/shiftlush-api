@@ -893,6 +893,12 @@ carried as compatibility shims nobody will ever remove.
   read carries `maintenance_pending`: the lifts on the draft's contract in
   the period whose planned visit due in the period is still `planned`.
 
+- **Closing a fault with what the repair is billed at** (GH-184).
+  `POST /faults/{id}/close/` takes `labour_amount` and `parts_amount` (net
+  of VAT, ≥ 0, both optional); fault reads carry them. A fault with either
+  amount reaches its invoice draft priced at labour + parts, with
+  `needs_price=false`.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on

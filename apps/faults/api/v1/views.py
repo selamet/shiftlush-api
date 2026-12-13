@@ -21,6 +21,7 @@ from apps.faults import services
 from apps.faults.api.v1.serializers import (
     AssignSerializer,
     CancelSerializer,
+    CloseSerializer,
     FaultCreateSerializer,
     FaultEditSerializer,
     FaultReadSerializer,
@@ -168,11 +169,23 @@ class FaultViewSet(TenantViewSet[Fault]):
         fault = services.resolve(fault, by=authenticated_user(request), **form.validated_data)
         return self._read(fault)
 
-    @extend_schema(request=None, responses={200: FaultReadSerializer})
+    @extend_schema(request=CloseSerializer, responses={200: FaultReadSerializer})
     @action(detail=True, methods=["post"])
     def close(self, request: Request, pk: str | None = None) -> Response:
-        """The office has checked the work. From `resolved`."""
-        fault = services.close(self.get_object(), by=authenticated_user(request))
+        """The office has checked the work. From `resolved`.
+
+        With `labour_amount` and/or `parts_amount` (net of VAT) the fault's
+        invoice line arrives priced.
+        """
+        fault = self.get_object()
+        form = CloseSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        fault = services.close(
+            fault,
+            by=authenticated_user(request),
+            labour_amount=form.validated_data.get("labour_amount"),
+            parts_amount=form.validated_data.get("parts_amount"),
+        )
         return self._read(fault)
 
     @extend_schema(request=CancelSerializer, responses={200: FaultReadSerializer})

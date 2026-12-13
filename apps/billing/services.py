@@ -25,6 +25,7 @@ from apps.billing.models import InvoiceDraft, InvoiceLine, InvoiceLineKind, Invo
 from apps.billing.periods import Period, overlap_days, periods
 from apps.contracts.models import Contract, ContractElevator, ContractStatus, PricingType
 from apps.faults.models import Fault, FaultStatus
+from apps.faults.services import repair_price
 from apps.ledger import services as ledger
 from apps.ledger.models import CashAccount, PaymentMethod
 from apps.notifications.models import NotificationKind
@@ -199,6 +200,7 @@ def billable_faults(contract: Contract, period: Period) -> list[Fault]:
 
 
 def _fault_line(fault: Fault) -> InvoiceLine:
+    price = repair_price(fault)
     return InvoiceLine(
         kind=InvoiceLineKind.FAULT,
         fault=fault,
@@ -211,10 +213,11 @@ def _fault_line(fault: Fault) -> InvoiceLine:
             parts_used=fault.parts_used.strip(),
         ),
         quantity=Decimal("1.0000"),
-        unit_price=None,
-        amount=money.ZERO,
-        # A fault carries no price: the accountant enters one before issuing.
-        needs_price=True,
+        unit_price=price,
+        amount=money.line_amount(Decimal("1"), price),
+        # Priced when the office stated an amount on closing; otherwise the
+        # accountant enters one before issuing.
+        needs_price=price is None,
     )
 
 

@@ -108,6 +108,10 @@ class Fault(CompanyOwnedModel):
     # Null until resolve derives it (or the office states it first).
     billable = models.BooleanField(null=True, blank=True)
     billable_overridden = models.BooleanField(default=False)
+    # What the repair is billed at, net of VAT, as the office states it when
+    # closing. Either set means the fault's invoice line arrives priced.
+    labour_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    parts_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     stopped_elevator = models.BooleanField(default=False)
     # The maintenance visit whose attention answers this fault was opened for, if
     # any. Kept so the visit can say what came of them, and the fault where it
