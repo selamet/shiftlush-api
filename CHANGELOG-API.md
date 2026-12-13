@@ -889,6 +889,10 @@ carried as compatibility shims nobody will ever remove.
     automatic renewal applies. It is copied to the successor, so each
     year's renewal rises again. Null keeps the prices, as before.
 
+- **Invoice drafts say when maintenance was not done** (GH-182). Every invoice
+  read carries `maintenance_pending`: the lifts on the draft's contract in
+  the period whose planned visit due in the period is still `planned`.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on

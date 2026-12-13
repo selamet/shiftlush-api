@@ -10,7 +10,8 @@ from datetime import date
 from typing import Any
 
 import django_filters
-from django.db.models import Exists, OuterRef, Prefetch, QuerySet
+from django.db.models import Count, Exists, IntegerField, OuterRef, Prefetch, Q, QuerySet, Subquery
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -33,12 +34,44 @@ from apps.billing.api.v1.serializers import (
     InvoiceMarkPaidSerializer,
 )
 from apps.billing.models import InvoiceDraft, InvoiceLine
+from apps.contracts.models import ContractElevator
 from apps.ledger.balances import with_collected
+from apps.maintenance.models import PlannedVisit, PlannedVisitStatus
 from core.dates import add_months
 from core.exceptions import ServiceUnavailable
 from core.filters import TenantFilterSet
 from core.permissions import DELETE, RolePermission
 from core.requests import authenticated_user
+
+
+def with_maintenance_pending(qs: QuerySet[InvoiceDraft]) -> QuerySet[InvoiceDraft]:
+    """Annotate `maintenance_pending`: lifts whose visit in the period was not done.
+
+    A lift counts when it was on the draft's contract at some point in the
+    period and its planned visit due in the period is still `planned`. A draft
+    covers a period already over, so such a row is a visit that did not
+    happen; billing for it unseen is how a customer disputes an invoice.
+    """
+    on_contract = ContractElevator.objects.filter(
+        contract=OuterRef(OuterRef("contract")),
+        elevator=OuterRef("elevator"),
+        added_at__lte=OuterRef(OuterRef("period_end")),
+    ).filter(Q(removed_at__isnull=True) | Q(removed_at__gte=OuterRef(OuterRef("period_start"))))
+    pending = (
+        PlannedVisit.objects.filter(
+            status=PlannedVisitStatus.PLANNED,
+            due_date__gte=OuterRef("period_start"),
+            due_date__lte=OuterRef("period_end"),
+        )
+        .filter(Exists(on_contract))
+        .order_by()
+        .values("company")
+        .annotate(n=Count("elevator", distinct=True))
+        .values("n")
+    )
+    return qs.annotate(
+        maintenance_pending=Coalesce(Subquery(pending, output_field=IntegerField()), 0)
+    )
 
 
 class InvoiceDraftFilter(TenantFilterSet):
@@ -104,9 +137,11 @@ class InvoiceDraftViewSet(
     ordering_fields = ["period_start", "total", "invoice_date"]
 
     def get_queryset(self) -> QuerySet[InvoiceDraft]:
-        return with_collected(
-            InvoiceDraft.objects.select_related("contract", "customer").prefetch_related(
-                Prefetch("lines", queryset=InvoiceLine.objects.order_by("position", "id"))
+        return with_maintenance_pending(
+            with_collected(
+                InvoiceDraft.objects.select_related("contract", "customer").prefetch_related(
+                    Prefetch("lines", queryset=InvoiceLine.objects.order_by("position", "id"))
+                )
             )
         )
 
