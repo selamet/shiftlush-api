@@ -8,7 +8,7 @@ from typing import Any, TypeVar, cast
 import django_filters
 from django.core.validators import RegexValidator
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -36,7 +36,9 @@ from apps.maintenance.api.v1.serializers import (
     check_correction_answers,
 )
 from apps.maintenance.models import (
+    ChecklistResult,
     MaintenanceVisit,
+    MaintenanceVisitItem,
     PlannedVisit,
     PlannedVisitStatus,
     SignatureStatus,
@@ -62,10 +64,24 @@ class MaintenanceVisitFilter(TenantFilterSet):
     )
     # `visit_date_after` / `visit_date_before`, both inclusive.
     visit_date = django_filters.DateFromToRangeFilter()
+    attention = django_filters.BooleanFilter(
+        method="filter_attention",
+        help_text="true: visits with at least one attention_needed answer; false: none.",
+    )
 
     class Meta:
         model = MaintenanceVisit
         fields = ["elevator", "customer", "status", "technician", "signature"]
+
+    def filter_attention(
+        self, queryset: QuerySet[MaintenanceVisit], name: str, value: bool | None
+    ) -> QuerySet[MaintenanceVisit]:
+        if value is None:
+            return queryset
+        flagged = MaintenanceVisitItem.objects.filter(
+            visit=OuterRef("pk"), result=ChecklistResult.ATTENTION_NEEDED
+        )
+        return queryset.filter(Exists(flagged)) if value else queryset.exclude(Exists(flagged))
 
     def filter_signature(
         self, queryset: QuerySet[MaintenanceVisit], name: str, value: str

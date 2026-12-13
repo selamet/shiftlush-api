@@ -70,6 +70,12 @@ class MaintenanceVisitItemSerializer(serializers.ModelSerializer[MaintenanceVisi
 
 class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisit]):
     elevator_name = serializers.CharField(source="elevator.name", read_only=True)
+    # The customer the visit was for, through the lift's building. On every row
+    # so a list can say whose lift it was without fetching the lifts.
+    customer = serializers.UUIDField(source="elevator.building.customer_id", read_only=True)
+    customer_name = serializers.CharField(
+        source="elevator.building.customer.legal_name", read_only=True
+    )
     technician_name = serializers.SerializerMethodField()
     items = MaintenanceVisitItemSerializer(many=True, read_only=True)
     signature_state = serializers.SerializerMethodField(
@@ -86,6 +92,8 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
             "id",
             "elevator",
             "elevator_name",
+            "customer",
+            "customer_name",
             "contract",
             "technician",
             "technician_name",
@@ -349,6 +357,16 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
         if items is not None:
             services.set_checklist(visit=visit, items=items)
         return visit
+
+    def validate_visit_date(self, value: Any) -> Any:
+        # Earlier days are allowed on purpose: the office types in paper forms
+        # after the fact, and a phone's outbox may send a visit days late. A
+        # day that has not happened yet is a typo, and it would close next
+        # month's plan row and push the next due date out by a period.
+        if value > local_today():
+            code = ErrorCode.VISIT_DATE_IN_FUTURE
+            raise serializers.ValidationError(code.label, code=code.value)
+        return value
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         attrs = super().validate(attrs)

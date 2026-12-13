@@ -5396,6 +5396,12 @@ paths:
         moment the model grows a column, old clients start wiping it.
       parameters:
       - in: query
+        name: attention
+        schema:
+          type: string
+        description: 'true: visits with at least one attention_needed answer; false:
+          none.'
+      - in: query
         name: customer
         schema:
           type: string
@@ -5676,6 +5682,12 @@ paths:
         phone numbers and roles. Operations records visits too, and needs to
         say who did the work; this answers exactly that and nothing more.
       parameters:
+      - in: query
+        name: attention
+        schema:
+          type: string
+        description: 'true: visits with at least one attention_needed answer; false:
+          none.'
       - in: query
         name: customer
         schema:
@@ -11624,6 +11636,13 @@ components:
         elevator_name:
           type: string
           readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
         contract:
           type: string
           format: uuid
@@ -11732,6 +11751,8 @@ components:
       - checklist_period
       - contract
       - created_at
+      - customer
+      - customer_name
       - drive_type
       - elevator
       - elevator_name
@@ -16360,6 +16381,7 @@ components:
       - CONTRACT_NOT_RENEWABLE
       - CONTRACT_CLOSED
       - ELEVATOR_OF_ANOTHER_CUSTOMER
+      - VISIT_DATE_IN_FUTURE
       - NO_ACTIVE_CONTRACT_FOR_ELEVATOR
       - CONTACT_NOT_OF_CUSTOMER
       - CONTACT_HAS_NO_EMAIL
@@ -16446,6 +16468,7 @@ components:
         * `CONTRACT_NOT_RENEWABLE` - Only an active or expired contract can be renewed
         * `CONTRACT_CLOSED` - Elevators can only be changed on a draft or active contract
         * `ELEVATOR_OF_ANOTHER_CUSTOMER` - The elevator belongs to another customer than the contract's
+        * `VISIT_DATE_IN_FUTURE` - A visit cannot be dated after today
         * `NO_ACTIVE_CONTRACT_FOR_ELEVATOR` - The named contract is not active or does not cover this elevator
         * `CONTACT_NOT_OF_CUSTOMER` - The contact does not belong to this customer
         * `CONTACT_HAS_NO_EMAIL` - The contact has no e-mail address to send a portal invitation to

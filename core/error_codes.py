@@ -135,6 +135,10 @@ class ErrorCode(models.TextChoices):
         "ELEVATOR_OF_ANOTHER_CUSTOMER",
         "The elevator belongs to another customer than the contract's",
     )
+    VISIT_DATE_IN_FUTURE = (
+        "VISIT_DATE_IN_FUTURE",
+        "A visit cannot be dated after today",
+    )
     NO_ACTIVE_CONTRACT_FOR_ELEVATOR = (
         "NO_ACTIVE_CONTRACT_FOR_ELEVATOR",
         "The named contract is not active or does not cover this elevator",
