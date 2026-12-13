@@ -77,6 +77,96 @@ def _assigned_customers(user: Any) -> list[Any] | None:
     return None
 
 
+def due_rows(*, window: int, assigned: list[Any] | None, today: Any = None) -> list[dict[str, Any]]:
+    """What is due within `window` days, overdue items included, ordered by date.
+
+    Shared by `/inspections/due/` and the office's attention summary, so the
+    count on the home screen is the length of the list it links to.
+    """
+    today = local_today() if today is None else today
+    horizon = today + timedelta(days=window)
+
+    latest = Inspection.objects.filter(elevator_id=OuterRef("pk")).order_by(
+        "-inspected_on", "-created_at", "-id"
+    )
+    lifts = (
+        Elevator.objects.filter(
+            next_inspection_date__isnull=False, next_inspection_date__lte=horizon
+        )
+        .select_related("building__customer")
+        .annotate(latest_inspection=Subquery(latest.values("id")[:1]))
+        .order_by("next_inspection_date", "id")
+    )
+    corrections = (
+        services.current_inspections()
+        .filter(
+            label__in=[Label.YELLOW, Label.RED],
+            correction_deadline__isnull=False,
+            correction_deadline__lte=horizon,
+        )
+        .select_related("elevator__building__customer")
+        .order_by("correction_deadline", "id")
+    )
+    if assigned is not None:
+        lifts = lifts.filter(building__customer_id__in=assigned)
+        corrections = corrections.filter(elevator__building__customer_id__in=assigned)
+
+    rows: list[dict[str, Any]] = []
+    for lift in lifts:
+        assert lift.next_inspection_date is not None
+        rows.append(
+            {
+                "type": DueType.INSPECTION,
+                "date": lift.next_inspection_date,
+                "days_left": (lift.next_inspection_date - today).days,
+                "elevator": lift.id,
+                "elevator_name": lift.name,
+                "building_name": lift.building.name,
+                "customer_name": lift.building.customer.legal_name,
+                "label": lift.inspection_label,
+                "inspection": lift.latest_inspection,
+                "open_nonconformities": 0,
+                # A missed periodic inspection is not itself a sealing rule
+                # in the table; the deadlines are.
+                "sealed_if_missed": False,
+            }
+        )
+
+    current = list(corrections)
+    # One query for every open-defect count, the follow-ups' origins included.
+    relevant = {i.pk for i in current} | {i.follows_id for i in current if i.follows_id}
+    open_counts = Counter(
+        NonConformity.objects.filter(
+            inspection_id__in=relevant, status=NonConformityStatus.OPEN
+        ).values_list("inspection_id", flat=True)
+    )
+    for inspection in current:
+        assert inspection.correction_deadline is not None
+        still_open = open_counts[inspection.pk] + (
+            open_counts[inspection.follows_id] if inspection.follows_id else 0
+        )
+        if not still_open:
+            continue
+        elevator = inspection.elevator
+        rows.append(
+            {
+                "type": DueType.CORRECTION,
+                "date": inspection.correction_deadline,
+                "days_left": (inspection.correction_deadline - today).days,
+                "elevator": elevator.id,
+                "elevator_name": elevator.name,
+                "building_name": elevator.building.name,
+                "customer_name": elevator.building.customer.legal_name,
+                "label": inspection.label,
+                "inspection": inspection.pk,
+                "open_nonconformities": still_open,
+                "sealed_if_missed": rules.RULES[Label(inspection.label)].sealed_if_missed,
+            }
+        )
+    rows.sort(key=lambda row: (row["date"], row["type"], str(row["elevator"])))
+    return rows
+
+
 class InspectionViewSet(TenantViewSet[Inspection]):
     """Inspections, recorded by the office and read by technicians.
 
@@ -173,88 +263,7 @@ class InspectionViewSet(TenantViewSet[Inspection]):
                 {"days": serializers.ErrorDetail("A whole number of days.", "invalid")}
             ) from None
         window = max(0, min(window, DUE_WINDOW_MAX))
-        today = local_today()
-        horizon = today + timedelta(days=window)
-        assigned = _assigned_customers(request.user)
-
-        latest = Inspection.objects.filter(elevator_id=OuterRef("pk")).order_by(
-            "-inspected_on", "-created_at", "-id"
-        )
-        lifts = (
-            Elevator.objects.filter(
-                next_inspection_date__isnull=False, next_inspection_date__lte=horizon
-            )
-            .select_related("building__customer")
-            .annotate(latest_inspection=Subquery(latest.values("id")[:1]))
-            .order_by("next_inspection_date", "id")
-        )
-        corrections = (
-            services.current_inspections()
-            .filter(
-                label__in=[Label.YELLOW, Label.RED],
-                correction_deadline__isnull=False,
-                correction_deadline__lte=horizon,
-            )
-            .select_related("elevator__building__customer")
-            .order_by("correction_deadline", "id")
-        )
-        if assigned is not None:
-            lifts = lifts.filter(building__customer_id__in=assigned)
-            corrections = corrections.filter(elevator__building__customer_id__in=assigned)
-
-        rows: list[dict[str, Any]] = []
-        for lift in lifts:
-            assert lift.next_inspection_date is not None
-            rows.append(
-                {
-                    "type": DueType.INSPECTION,
-                    "date": lift.next_inspection_date,
-                    "days_left": (lift.next_inspection_date - today).days,
-                    "elevator": lift.id,
-                    "elevator_name": lift.name,
-                    "building_name": lift.building.name,
-                    "customer_name": lift.building.customer.legal_name,
-                    "label": lift.inspection_label,
-                    "inspection": lift.latest_inspection,
-                    "open_nonconformities": 0,
-                    # A missed periodic inspection is not itself a sealing rule
-                    # in the table; the deadlines are.
-                    "sealed_if_missed": False,
-                }
-            )
-
-        current = list(corrections)
-        # One query for every open-defect count, the follow-ups' origins included.
-        relevant = {i.pk for i in current} | {i.follows_id for i in current if i.follows_id}
-        open_counts = Counter(
-            NonConformity.objects.filter(
-                inspection_id__in=relevant, status=NonConformityStatus.OPEN
-            ).values_list("inspection_id", flat=True)
-        )
-        for inspection in current:
-            assert inspection.correction_deadline is not None
-            still_open = open_counts[inspection.pk] + (
-                open_counts[inspection.follows_id] if inspection.follows_id else 0
-            )
-            if not still_open:
-                continue
-            elevator = inspection.elevator
-            rows.append(
-                {
-                    "type": DueType.CORRECTION,
-                    "date": inspection.correction_deadline,
-                    "days_left": (inspection.correction_deadline - today).days,
-                    "elevator": elevator.id,
-                    "elevator_name": elevator.name,
-                    "building_name": elevator.building.name,
-                    "customer_name": elevator.building.customer.legal_name,
-                    "label": inspection.label,
-                    "inspection": inspection.pk,
-                    "open_nonconformities": still_open,
-                    "sealed_if_missed": rules.RULES[Label(inspection.label)].sealed_if_missed,
-                }
-            )
-        rows.sort(key=lambda row: (row["date"], row["type"], str(row["elevator"])))
+        rows = due_rows(window=window, assigned=_assigned_customers(request.user))
         return Response(DueItemSerializer(rows, many=True).data)
 
 

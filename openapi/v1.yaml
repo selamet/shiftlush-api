@@ -239,6 +239,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/UploadUrlResponse'
           description: ''
+  /api/v1/attention/:
+    get:
+      operationId: attention_retrieve
+      description: |-
+        What needs the office today, as counts, for the office's home screen.
+
+        Each count is what the matching list returns for the filters its card links
+        with. A section the role may not read is null. The office's alone: a
+        technician's day is `/today`, and their reads are narrowed to their
+        customers, which these firm-wide counts are not.
+      tags:
+      - attention
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attention'
+          description: ''
   /api/v1/audit-logs/:
     get:
       operationId: audit_logs_list
@@ -5411,6 +5432,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: has_fault
+        schema:
+          type: boolean
+        description: 'true: visits a fault was opened from (source_visit); false:
+          none.'
       - name: ordering
         required: false
         in: query
@@ -5698,6 +5725,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: has_fault
+        schema:
+          type: boolean
+        description: 'true: visits a fault was opened from (source_visit); false:
+          none.'
       - name: ordering
         required: false
         in: query
@@ -7803,6 +7836,124 @@ components:
         * `maintenance_visit` - Maintenance visit
         * `fault` - Fault
         * `inspection` - Inspection
+    Attention:
+      type: object
+      properties:
+        today:
+          type: string
+          format: date
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/AttentionPlan'
+          nullable: true
+        faults:
+          allOf:
+          - $ref: '#/components/schemas/AttentionFaults'
+          nullable: true
+        visits:
+          allOf:
+          - $ref: '#/components/schemas/AttentionVisits'
+          nullable: true
+        contracts:
+          allOf:
+          - $ref: '#/components/schemas/AttentionContracts'
+          nullable: true
+        inspections:
+          allOf:
+          - $ref: '#/components/schemas/AttentionInspections'
+          nullable: true
+        billing:
+          allOf:
+          - $ref: '#/components/schemas/AttentionBilling'
+          nullable: true
+      required:
+      - billing
+      - contracts
+      - faults
+      - inspections
+      - plan
+      - today
+      - visits
+    AttentionBilling:
+      type: object
+      properties:
+        drafts:
+          type: integer
+        needs_price:
+          type: integer
+          description: Drafts with a line still waiting for a price.
+      required:
+      - drafts
+      - needs_price
+    AttentionContracts:
+      type: object
+      properties:
+        ending:
+          type: integer
+          description: Active, ending within 30 days.
+        drafts:
+          type: integer
+          description: Drafts, renewals among them.
+      required:
+      - drafts
+      - ending
+    AttentionFaults:
+      type: object
+      properties:
+        active:
+          type: integer
+          description: Open, assigned or on site.
+        emergency:
+          type: integer
+          description: Active, with priority emergency.
+        unassigned:
+          type: integer
+          description: 'Open: nobody sent yet.'
+      required:
+      - active
+      - emergency
+      - unassigned
+    AttentionInspections:
+      type: object
+      properties:
+        due:
+          type: integer
+          description: GET /inspections/due/?days=30, counted.
+        overdue:
+          type: integer
+          description: Of those, already past their date.
+      required:
+      - due
+      - overdue
+    AttentionPlan:
+      type: object
+      properties:
+        period:
+          type: string
+          description: This month, "YYYY-MM".
+        overdue:
+          type: integer
+          description: Planned this month, due before today.
+        unassigned:
+          type: integer
+          description: Planned this month, with nobody named.
+      required:
+      - overdue
+      - period
+      - unassigned
+    AttentionVisits:
+      type: object
+      properties:
+        attention_without_fault:
+          type: integer
+          description: Visits since `since` with an attention answer and no fault
+            opened from them.
+        since:
+          type: string
+          format: date
+      required:
+      - attention_without_fault
+      - since
     AuditLog:
       type: object
       properties:
