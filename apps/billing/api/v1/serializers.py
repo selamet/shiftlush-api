@@ -61,6 +61,13 @@ class InvoiceDraftReadSerializer(serializers.ModelSerializer[InvoiceDraft]):
         read_only=True,
         help_text="The total less `collected`: what the customer still owes on it.",
     )
+    maintenance_pending = serializers.IntegerField(
+        read_only=True,
+        help_text=(
+            "Lifts on the contract whose planned visit due in the period is still"
+            " not done. Above zero, the invoice bills maintenance that did not happen."
+        ),
+    )
 
     class Meta:
         model = InvoiceDraft
@@ -81,6 +88,7 @@ class InvoiceDraftReadSerializer(serializers.ModelSerializer[InvoiceDraft]):
             "collected",
             "remaining",
             "needs_price",
+            "maintenance_pending",
             "invoice_number",
             "invoice_date",
             "paid_on",

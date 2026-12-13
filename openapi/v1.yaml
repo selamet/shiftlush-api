@@ -11326,6 +11326,12 @@ components:
           readOnly: true
           description: Whether any line still waits for a price; such a draft cannot
             be issued.
+        maintenance_pending:
+          type: integer
+          readOnly: true
+          description: Lifts on the contract whose planned visit due in the period
+            is still not done. Above zero, the invoice bills maintenance that did
+            not happen.
         invoice_number:
           type: string
           readOnly: true
@@ -11377,6 +11383,7 @@ components:
       - invoice_date
       - invoice_number
       - lines
+      - maintenance_pending
       - needs_price
       - notes
       - paid_on
