@@ -906,6 +906,21 @@ carried as compatibility shims nobody will ever remove.
   e-mailed: it is listed as `locked` in the preferences, like
   `fault_emergency`. Fault reads are unchanged.
 
+- **Repair quotes** (GH-188). `/repair-quotes/` (resource `repair_quote`:
+  admin and operations write, accountant reads): a quote for one lift,
+  usually from an inspection's nonconformity (`nonconformity`, whose
+  description it copies when none is given) or for the lift alone
+  (`elevator`), with `labour_amount`, `parts_amount`, `vat_rate`,
+  `valid_until` and `notes`. Numbered `T<year>-0001`. Drafts are edited and
+  sent (`POST .../send/`, `QUOTE_EMPTY` without an amount); a sent quote is
+  approved or rejected (`POST .../approve/`, `.../reject/` with
+  `decided_by_name`, and `reason` for a rejection) or cancelled. Approval
+  opens a billable fault priced at the quote and links it to the
+  nonconformity; `QUOTE_EXPIRED` after `valid_until`,
+  `QUOTE_TRANSITION_NOT_ALLOWED` from the wrong state. `GET .../pdf/` is the
+  quote as A4. The portal reads its own sent and decided quotes at
+  `/portal/repair-quotes/` and answers them there.
+
 ### Changed since the first draft
 
 - **Breaking: a visit is created on the firm's form; `item` is refused on

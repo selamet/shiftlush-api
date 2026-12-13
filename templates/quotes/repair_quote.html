@@ -1,0 +1,54 @@
+{% load email_format %}{% comment %}
+One A4 page per quote: what the firm offers to fix, for how much, and a place
+for the customer to sign. A signed copy returned to the office is how a
+customer without a portal account approves it.
+{% endcomment %}<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <style>
+      @page { size: A4; margin: 18mm 16mm; }
+      body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; font-size: 10pt; color: #16171c; }
+      h1 { font-size: 16pt; margin: 0 0 4mm 0; }
+      .muted { color: #5a5f6b; }
+      .parties { width: 100%; margin: 6mm 0; border-collapse: collapse; }
+      .parties td { vertical-align: top; width: 50%; padding: 0; }
+      .work { border: 0.75pt solid #e4e6eb; padding: 3mm; margin: 4mm 0; white-space: pre-wrap; }
+      .totals { margin-top: 4mm; margin-left: auto; border-collapse: collapse; }
+      .totals td { padding: 1.5mm 2mm; }
+      .num { text-align: right; white-space: nowrap; }
+      .totals tr.grand td { font-weight: bold; border-top: 1.5pt solid #16171c; }
+      .banner { border: 1pt solid #af7d00; color: #7a4a00; padding: 2mm 3mm; margin-bottom: 4mm; }
+      .sign { width: 100%; margin-top: 16mm; border-collapse: collapse; }
+      .sign td { width: 50%; padding: 0 4mm 0 0; vertical-align: top; }
+      .line { border-top: 0.75pt solid #16171c; margin-top: 14mm; padding-top: 1mm; font-size: 9pt; }
+    </style>
+  </head>
+  <body>
+    {% if quote.status == "approved" %}<div class="banner">Onaylandı: {{ quote.decided_at|tr_date }}{% if quote.decided_by_name %} · {{ quote.decided_by_name }}{% endif %}</div>{% elif quote.status == "rejected" %}<div class="banner">Reddedildi: {{ quote.decided_at|tr_date }}</div>{% elif quote.status == "cancelled" %}<div class="banner">Bu teklif iptal edildi.</div>{% elif quote.status == "draft" %}<div class="banner">TASLAK — henüz müşteriye gönderilmedi.</div>{% endif %}
+    <h1>Onarım teklifi {{ quote.number }}</h1>
+    <div class="muted">Tarih: {{ issued_on|tr_date }}{% if quote.valid_until %} · Geçerlilik: {{ quote.valid_until|tr_date }} tarihine kadar{% endif %}</div>
+    <table class="parties">
+      <tr>
+        <td><strong>{{ company.display_name }}</strong><br>{{ company.legal_name }}{% if company.phone %}<br>{{ company.phone }}{% endif %}</td>
+        <td><strong>{{ quote.customer.legal_name }}</strong><br>{{ quote.elevator.building.name }} · {{ quote.elevator.name|default:quote.elevator.registration_number }}</td>
+      </tr>
+    </table>
+    {% if quote.nonconformity %}<div class="muted">Periyodik muayenede tespit edilen uygunsuzluk ({{ quote.nonconformity.inspection.inspected_on|tr_date }}): {{ quote.nonconformity.description }}</div>{% endif %}
+    <div class="work">{{ quote.description }}</div>
+    <table class="totals">
+      <tr><td>İşçilik</td><td class="num">{{ quote.labour_amount|tr_decimal }} {{ quote.currency }}</td></tr>
+      <tr><td>Parça</td><td class="num">{{ quote.parts_amount|tr_decimal }} {{ quote.currency }}</td></tr>
+      <tr><td>Ara toplam</td><td class="num">{{ quote.subtotal|tr_decimal }} {{ quote.currency }}</td></tr>
+      <tr><td>KDV (%{{ quote.vat_rate|tr_decimal }})</td><td class="num">{{ quote.vat_amount|tr_decimal }} {{ quote.currency }}</td></tr>
+      <tr class="grand"><td>Toplam</td><td class="num">{{ quote.total|tr_decimal }} {{ quote.currency }}</td></tr>
+    </table>
+    {% if quote.notes %}<p class="muted">{{ quote.notes }}</p>{% endif %}
+    <table class="sign">
+      <tr>
+        <td><div class="line">Teklifi onaylayan (ad soyad, imza)</div></td>
+        <td><div class="line">Tarih</div></td>
+      </tr>
+    </table>
+  </body>
+</html>

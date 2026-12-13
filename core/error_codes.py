@@ -208,6 +208,22 @@ class ErrorCode(models.TextChoices):
         "FAULT_VISIT_OTHER_ELEVATOR",
         "The visit named as the fault's source is of another elevator",
     )
+    QUOTE_TRANSITION_NOT_ALLOWED = (
+        "QUOTE_TRANSITION_NOT_ALLOWED",
+        "The quote is not in a state this action can be taken from",
+    )
+    QUOTE_EXPIRED = (
+        "QUOTE_EXPIRED",
+        "The quote's validity has passed; prepare a new one",
+    )
+    QUOTE_EMPTY = (
+        "QUOTE_EMPTY",
+        "A quote needs an amount before it is sent",
+    )
+    QUOTE_NONCONFORMITY_OTHER_ELEVATOR = (
+        "QUOTE_NONCONFORMITY_OTHER_ELEVATOR",
+        "The nonconformity was found on another lift",
+    )
     FAULT_TRANSITION_NOT_ALLOWED = (
         "FAULT_TRANSITION_NOT_ALLOWED",
         "The fault is not in a state this action can be taken from",
