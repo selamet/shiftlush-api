@@ -20,7 +20,7 @@ from apps.elevators.models import Elevator
 from apps.maintenance import template_services
 from apps.maintenance.models import ChecklistPeriod, ChecklistTemplateItem
 from apps.maintenance.templates import live_periods, seed_default_template, suggest_period
-from core.permissions import RolePermission
+from core.permissions import DELETE, RolePermission
 from core.requests import authenticated_company_id
 from core.scheduling import local_today
 
@@ -203,6 +203,9 @@ class PeriodDetailView(_EditView):
 
 
 class PeriodArchiveView(_EditView):
+    # Archiving takes the row off the form: DELETE, though it is a POST.
+    resource_by_action = {"post": ("checklist_template", DELETE)}
+
     @extend_schema(
         request=None,
         responses={200: PeriodEditSerializer},
@@ -254,6 +257,9 @@ class ItemDetailView(_EditView):
 
 
 class ItemArchiveView(_EditView):
+    # Archiving takes the row off the form: DELETE, though it is a POST.
+    resource_by_action = {"post": ("checklist_template", DELETE)}
+
     @extend_schema(
         request=None,
         responses={200: ItemEditSerializer},
