@@ -1016,6 +1016,16 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: end_date_after
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: end_date_before
+        schema:
+          type: string
+          format: date
       - name: ordering
         required: false
         in: query
@@ -1266,14 +1276,50 @@ paths:
                 $ref: '#/components/schemas/ContractRead'
           description: ''
   /api/v1/contracts/{id}/elevators/{elevator_id}/:
+    patch:
+      operationId: contracts_elevators_partial_update
+      description: Take an elevator off the contract (DELETE), or change its unit
+        price (PATCH).
+      parameters:
+      - in: path
+        name: elevator_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this contract.
+        required: true
+      tags:
+      - contracts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitPriceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitPriceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUnitPriceRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractRead'
+          description: ''
     delete:
       operationId: contracts_elevators_destroy
-      description: |-
-        CRUD over a company-owned model.
-
-        PUT is not routed: partial update is the only update verb. A full replace
-        means the client has to send every field it does not want cleared, and the
-        moment the model grows a column, old clients start wiping it.
+      description: Take an elevator off the contract (DELETE), or change its unit
+        price (PATCH).
       parameters:
       - in: path
         name: elevator_id
@@ -8830,8 +8876,6 @@ components:
           type: string
           minLength: 1
           maxLength: 30
-        status:
-          $ref: '#/components/schemas/ContractStatus'
         scope:
           $ref: '#/components/schemas/ContractScope'
         start_date:
@@ -13596,8 +13640,6 @@ components:
           type: string
           minLength: 1
           maxLength: 30
-        status:
-          $ref: '#/components/schemas/ContractStatus'
         scope:
           $ref: '#/components/schemas/ContractScope'
         start_date:
@@ -14124,6 +14166,14 @@ components:
           type: string
         notes:
           type: string
+    PatchedUnitPriceRequest:
+      type: object
+      properties:
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
     PatchedUserUpdateRequest:
       type: object
       properties:
@@ -15255,6 +15305,9 @@ components:
         copy_terms:
           type: boolean
           default: true
+        activate:
+          type: boolean
+          default: false
       required:
       - end_date
       - start_date
@@ -16301,6 +16354,12 @@ components:
       - IDEMPOTENCY_KEY_IN_FLIGHT
       - ELEVATOR_ALREADY_CONTRACTED
       - CONTRACT_NOT_DRAFT
+      - CONTRACT_HAS_NO_ELEVATORS
+      - CONTRACT_VAT_MISSING
+      - CONTRACT_ALREADY_ENDED
+      - CONTRACT_NOT_RENEWABLE
+      - CONTRACT_CLOSED
+      - ELEVATOR_OF_ANOTHER_CUSTOMER
       - NO_ACTIVE_CONTRACT_FOR_ELEVATOR
       - CONTACT_NOT_OF_CUSTOMER
       - CONTACT_HAS_NO_EMAIL
@@ -16381,6 +16440,12 @@ components:
         * `IDEMPOTENCY_KEY_IN_FLIGHT` - A request with this Idempotency-Key is still being processed; retry later
         * `ELEVATOR_ALREADY_CONTRACTED` - Elevator is already covered by an open contract
         * `CONTRACT_NOT_DRAFT` - Only a draft contract can be activated
+        * `CONTRACT_HAS_NO_ELEVATORS` - A contract that covers no elevator cannot be activated
+        * `CONTRACT_VAT_MISSING` - A contract with no VAT rate cannot be activated
+        * `CONTRACT_ALREADY_ENDED` - A contract whose end date has passed cannot be activated
+        * `CONTRACT_NOT_RENEWABLE` - Only an active or expired contract can be renewed
+        * `CONTRACT_CLOSED` - Elevators can only be changed on a draft or active contract
+        * `ELEVATOR_OF_ANOTHER_CUSTOMER` - The elevator belongs to another customer than the contract's
         * `NO_ACTIVE_CONTRACT_FOR_ELEVATOR` - The named contract is not active or does not cover this elevator
         * `CONTACT_NOT_OF_CUSTOMER` - The contact does not belong to this customer
         * `CONTACT_HAS_NO_EMAIL` - The contact has no e-mail address to send a portal invitation to

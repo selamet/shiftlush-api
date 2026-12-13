@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -23,6 +24,24 @@ from apps.elevators.models import Elevator, ElevatorStatus
 from core.dates import add_months
 from core.error_codes import ErrorCode
 from core.exceptions import BusinessRuleError
+from core.scheduling import local_today
+
+# The statuses in which a contract's elevators may still change. A closed
+# contract is a record of what was covered; rewriting it rewrites the billing.
+OPEN_STATUSES = (ContractStatus.DRAFT, ContractStatus.ACTIVE)
+
+
+def release_elevator(elevator: Elevator) -> None:
+    """Mark an elevator as no longer covered, if covering was all its status said.
+
+    Only `active` becomes `uncontracted`. A sealed, suspended or out-of-service
+    elevator keeps that status: it is a fact about the lift — an inspection's
+    red label, a seal on the machine room — and the contract ending changes
+    none of it.
+    """
+    if elevator.status == ElevatorStatus.ACTIVE:
+        elevator.status = ElevatorStatus.UNCONTRACTED
+        elevator.save(update_fields=["status", "updated_at"])
 
 
 def next_contract_number(company_id: UUID) -> str:
@@ -49,11 +68,17 @@ def add_elevators(
     they would see an integrity error instead of being told which elevator is
     already covered.
     """
+    if contract.status not in OPEN_STATUSES:
+        raise BusinessRuleError(ErrorCode.CONTRACT_CLOSED)
     added = 0
     for elevator_id in elevator_ids:
-        elevator = Elevator.objects.filter(pk=elevator_id).first()
+        elevator = Elevator.objects.select_related("building").filter(pk=elevator_id).first()
         if elevator is None:
             raise BusinessRuleError(ErrorCode.NOT_FOUND)
+        # A contract is the customer's, so are the lifts it covers. Another
+        # customer's lift here would be billed to the wrong customer.
+        if elevator.building.customer_id != contract.customer_id:
+            raise BusinessRuleError(ErrorCode.ELEVATOR_OF_ANOTHER_CUSTOMER)
 
         if ContractElevator.objects.filter(elevator=elevator, removed_at__isnull=True).exists():
             raise BusinessRuleError(ErrorCode.ELEVATOR_ALREADY_CONTRACTED)
@@ -75,6 +100,8 @@ def add_elevators(
 @transaction.atomic
 def remove_elevator(*, contract: Contract, elevator_id: str) -> None:
     """Close the line rather than deleting it — the billing history has to stay."""
+    if contract.status not in OPEN_STATUSES:
+        raise BusinessRuleError(ErrorCode.CONTRACT_CLOSED)
     line = ContractElevator.objects.filter(
         contract=contract, elevator_id=elevator_id, removed_at__isnull=True
     ).first()
@@ -83,10 +110,26 @@ def remove_elevator(*, contract: Contract, elevator_id: str) -> None:
 
     line.removed_at = date.today()
     line.save(update_fields=["removed_at", "updated_at"])
+    release_elevator(line.elevator)
 
-    elevator = line.elevator
-    elevator.status = ElevatorStatus.UNCONTRACTED
-    elevator.save(update_fields=["status", "updated_at"])
+
+@transaction.atomic
+def set_unit_price(*, contract: Contract, elevator_id: str, unit_price: Decimal | None) -> None:
+    """Change what one elevator costs on the contract from now on.
+
+    In place, on the open line: the billing reads the line as it is when a
+    draft is made, so a draft already made keeps the old price and the next
+    one has the new.
+    """
+    if contract.status not in OPEN_STATUSES:
+        raise BusinessRuleError(ErrorCode.CONTRACT_CLOSED)
+    line = ContractElevator.objects.filter(
+        contract=contract, elevator_id=elevator_id, removed_at__isnull=True
+    ).first()
+    if line is None:
+        raise BusinessRuleError(ErrorCode.NOT_FOUND)
+    line.unit_price = unit_price
+    line.save(update_fields=["unit_price", "updated_at"])
 
 
 @transaction.atomic
@@ -108,9 +151,7 @@ def terminate(*, contract: Contract, terminated_at: date, reason: str) -> Contra
         line.save(update_fields=["removed_at", "updated_at"])
         # Every covered elevator falls back to uncontracted. Leaving them
         # "active" would hide them from the list of what needs a contract.
-        elevator = line.elevator
-        elevator.status = ElevatorStatus.UNCONTRACTED
-        elevator.save(update_fields=["status", "updated_at"])
+        release_elevator(line.elevator)
 
     contract.status = ContractStatus.TERMINATED
     contract.terminated_at = terminated_at
@@ -140,9 +181,26 @@ def activate(*, contract: Contract) -> Contract:
     contract = Contract.objects.select_for_update().get(pk=contract.pk)
     if contract.status != ContractStatus.DRAFT:
         raise BusinessRuleError(ErrorCode.CONTRACT_NOT_DRAFT)
+    ensure_activatable(contract, today=local_today())
     contract.status = ContractStatus.ACTIVE
     contract.save(update_fields=["status", "updated_at"])
     return contract
+
+
+def ensure_activatable(contract: Contract, *, today: date) -> None:
+    """Refuse to activate a contract that could not do what an active one does.
+
+    An active contract is what lets a technician record a visit and what the
+    billing job reads. One that covers nothing does neither; one with no VAT
+    rate would be billed at an invented rate; one whose term is over would be
+    expired by tonight's job, letting its lifts go again.
+    """
+    if not ContractElevator.objects.filter(contract=contract, removed_at__isnull=True).exists():
+        raise BusinessRuleError(ErrorCode.CONTRACT_HAS_NO_ELEVATORS)
+    if contract.vat_rate is None:
+        raise BusinessRuleError(ErrorCode.CONTRACT_VAT_MISSING)
+    if contract.end_date < today:
+        raise BusinessRuleError(ErrorCode.CONTRACT_ALREADY_ENDED)
 
 
 @transaction.atomic
@@ -153,19 +211,27 @@ def renew(
     end_date: date,
     carry_elevators: bool = True,
     copy_terms: bool = True,
+    activate: bool = False,
 ) -> Contract:
     """Close a contract by superseding it.
 
-    The result is a draft, which is what makes this reversible and why it needs
-    none of termination's ceremony: nothing is billed until someone activates
-    the new contract.
+    The successor is a draft unless `activate` asks for it to be active, under
+    the same checks as `activate()`. A draft is right when the new terms still
+    need agreeing, and costs the lifts their cover until someone activates it:
+    the old contract closes here either way. Activating in the same step is
+    how a renewal leaves no day on which a technician is refused.
 
     `carry_elevators=False` means the successor starts empty, not that the
     predecessor keeps its elevators. They are released to `uncontracted`, free
     to be put on whichever contract the user had in mind instead.
+
+    An expired contract has already let its lifts go — at expiry, the day after
+    its end date. Renewing it carries those lifts back, except any that another
+    contract has taken since: the renewal is how a lapsed customer is picked
+    back up, and the lifts are most of what it is for.
     """
-    if contract.status in (ContractStatus.TERMINATED, ContractStatus.RENEWED):
-        raise BusinessRuleError(ErrorCode.VALIDATION_ERROR)
+    if contract.status not in (ContractStatus.ACTIVE, ContractStatus.EXPIRED):
+        raise BusinessRuleError(ErrorCode.CONTRACT_NOT_RENEWABLE)
     if end_date <= start_date:
         raise BusinessRuleError(ErrorCode.END_DATE_BEFORE_START_DATE)
 
@@ -190,35 +256,62 @@ def renew(
     # The predecessor closes its lines either way. `renewed` is a finished state
     # and a finished contract cannot go on holding elevators: the partial unique
     # index keys on `removed_at IS NULL`, so a line left open reserves its
-    # elevator for a contract the user has already closed. Every later attempt to
-    # cover that elevator is then refused with ELEVATOR_ALREADY_CONTRACTED naming
-    # a contract they consider finished, and no call in the API can release it.
-    # The flag decides whether the successor inherits the elevators, not whether
-    # the old contract lets go of them.
+    # elevator for a contract the user has already closed. The flag decides
+    # whether the successor inherits the elevators, not whether the old
+    # contract lets go of them.
+    carried: list[ContractElevator] = []
     for line in ContractElevator.objects.filter(contract=contract, removed_at__isnull=True):
         line.removed_at = start_date
         line.save(update_fields=["removed_at", "updated_at"])
-
         if carry_elevators:
-            ContractElevator.objects.create(
-                company_id=contract.company_id,
-                contract=successor,
-                elevator=line.elevator,
-                unit_price=line.unit_price if copy_terms else None,
-                added_at=start_date,
-            )
-            continue
+            carried.append(line)
+        else:
+            release_elevator(line.elevator)
 
-        # Not carried, so nothing covers this elevator now. The same rule as
-        # termination: leaving it "active" would hide it from the list of what
-        # needs a contract, which is the list this decision gets made from.
-        elevator = line.elevator
-        elevator.status = ElevatorStatus.UNCONTRACTED
-        elevator.save(update_fields=["status", "updated_at"])
+    if carry_elevators and contract.status == ContractStatus.EXPIRED:
+        carried.extend(_lines_released_at_expiry(contract))
+
+    for line in carried:
+        ContractElevator.objects.create(
+            company_id=contract.company_id,
+            contract=successor,
+            elevator=line.elevator,
+            unit_price=line.unit_price if copy_terms else None,
+            added_at=start_date,
+        )
+        # Picked back up: the reverse of `release_elevator`, by the same rule.
+        if line.elevator.status == ElevatorStatus.UNCONTRACTED:
+            line.elevator.status = ElevatorStatus.ACTIVE
+            line.elevator.save(update_fields=["status", "updated_at"])
 
     contract.status = ContractStatus.RENEWED
     contract.save(update_fields=["status", "updated_at"])
+
+    if activate:
+        ensure_activatable(successor, today=local_today())
+        successor.status = ContractStatus.ACTIVE
+        successor.save(update_fields=["status", "updated_at"])
     return successor
+
+
+def _lines_released_at_expiry(contract: Contract) -> list[ContractElevator]:
+    """The lines an expired contract closed when it expired, still free to carry.
+
+    Expiry closes every open line on the day after the end date; a line closed
+    before that was taken off by hand, and stays off. A lift that another
+    contract has picked up since is that contract's now.
+    """
+    released_on = contract.end_date + timedelta(days=1)
+    lines = ContractElevator.objects.filter(
+        contract=contract, removed_at=released_on, elevator__is_deleted=False
+    ).select_related("elevator")
+    return [
+        line
+        for line in lines
+        if not ContractElevator.objects.filter(
+            elevator=line.elevator, removed_at__isnull=True
+        ).exists()
+    ]
 
 
 def next_term(start: date, end: date) -> tuple[date, date]:
@@ -278,9 +371,7 @@ def expire(contract: Contract, *, today: date) -> ExpiryOutcome | None:
     for line in ContractElevator.objects.filter(contract=contract, removed_at__isnull=True):
         line.removed_at = released_on
         line.save(update_fields=["removed_at", "updated_at"])
-        elevator = line.elevator
-        elevator.status = ElevatorStatus.UNCONTRACTED
-        elevator.save(update_fields=["status", "updated_at"])
+        release_elevator(line.elevator)
 
     contract.status = ContractStatus.EXPIRED
     contract.save(update_fields=["status", "updated_at"])

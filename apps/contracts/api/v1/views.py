@@ -19,6 +19,7 @@ from apps.contracts.api.v1.serializers import (
     ContractWriteSerializer,
     RenewSerializer,
     TerminateSerializer,
+    UnitPriceSerializer,
 )
 from apps.contracts.models import Contract, ContractElevator
 from core.error_codes import ErrorCode
@@ -34,6 +35,9 @@ class ContractFilter(TenantFilterSet):
     # See BuildingFilter: an FK-derived filter binds an empty queryset at
     # start-up and then rejects every id it is given.
     customer = django_filters.UUIDFilter(field_name="customer_id")
+    # "Ending in the next 60 days" is end_date_after=today&end_date_before=+60.
+    end_date_after = django_filters.DateFilter(field_name="end_date", lookup_expr="gte")
+    end_date_before = django_filters.DateFilter(field_name="end_date", lookup_expr="lte")
 
     class Meta:
         model = Contract
@@ -121,15 +125,33 @@ class ContractViewSet(TenantViewSet[Contract]):
         # Declared explicitly: the generator cannot infer a path parameter that
         # is not a field on this model, and would otherwise type it as a plain
         # string in the client.
+        methods=["DELETE"],
         parameters=[OpenApiParameter("elevator_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
         responses={204: None},
     )
-    @action(detail=True, methods=["delete"], url_path=r"elevators/(?P<elevator_id>[^/.]+)")
+    @extend_schema(
+        methods=["PATCH"],
+        parameters=[OpenApiParameter("elevator_id", OpenApiTypes.UUID, OpenApiParameter.PATH)],
+        request=UnitPriceSerializer,
+        responses={200: ContractReadSerializer},
+    )
+    @action(detail=True, methods=["delete", "patch"], url_path=r"elevators/(?P<elevator_id>[^/.]+)")
     def remove_elevator(
         self, request: Request, pk: str | None = None, elevator_id: str | None = None
     ) -> Response:
-        services.remove_elevator(contract=self.get_object(), elevator_id=str(elevator_id))
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        """Take an elevator off the contract (DELETE), or change its unit price (PATCH)."""
+        contract = self.get_object()
+        if request.method == "DELETE":
+            services.remove_elevator(contract=contract, elevator_id=str(elevator_id))
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        payload = UnitPriceSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        services.set_unit_price(
+            contract=contract,
+            elevator_id=str(elevator_id),
+            unit_price=payload.validated_data["unit_price"],
+        )
+        return Response(self.get_serializer(self.get_object()).data)
 
     @extend_schema(request=TerminateSerializer, responses={200: ContractReadSerializer})
     @action(detail=True, methods=["post"])

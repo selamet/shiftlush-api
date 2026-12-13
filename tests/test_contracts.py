@@ -84,6 +84,13 @@ def make_contract(client: APIClient, customer_id, **overrides) -> dict:
     return client.post(reverse("contract-list"), payload, format="json").data
 
 
+def make_active(contract_id) -> None:
+    """Only an active or expired contract is renewed (GH-172); these tests
+    are about what renewal does, not about activating, so set it directly."""
+    with system_context():
+        Contract.unscoped.filter(pk=contract_id).update(status=ContractStatus.ACTIVE)
+
+
 class TestNumbering:
     def test_number_is_assigned_per_company_and_year(self, firm):
         _, owner, customer, _, _ = firm
@@ -265,6 +272,7 @@ class TestRenewal:
             format="json",
         )
 
+        make_active(contract["id"])
         response = client.post(
             reverse("contract-renew", args=[contract["id"]]),
             {
@@ -304,6 +312,7 @@ def covered_then_renewed_without_carrying(firm) -> tuple[APIClient, dict]:
         {"elevator_ids": [str(elevators[0].pk)]},
         format="json",
     )
+    make_active(original["id"])
     client.post(
         reverse("contract-renew", args=[original["id"]]),
         {
@@ -391,6 +400,7 @@ class TestARenewalThatLeavesTheElevatorsBehind:
             format="json",
         )
 
+        make_active(original["id"])
         successor = client.post(
             reverse("contract-renew", args=[original["id"]]),
             {
@@ -767,6 +777,7 @@ class TestWhatTheCustomerPays:
         _, owner, customer, _, _ = firm
         client = api_for(owner)
         original = make_contract(client, customer.id)
+        make_active(original["id"])
         renewed = client.post(
             reverse("contract-renew", args=[original["id"]]),
             {
@@ -916,6 +927,7 @@ class TestWhatWasSaidAboutVat:
         original = make_contract(
             client, customer.id, pricing_type=PricingType.FLAT, monthly_fee="1000.00"
         )
+        make_active(original["id"])
         successor = client.post(
             reverse("contract-renew", args=[original["id"]]),
             {
