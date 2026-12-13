@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 from uuid import UUID
 
@@ -212,6 +212,7 @@ def renew(
     carry_elevators: bool = True,
     copy_terms: bool = True,
     activate: bool = False,
+    price_increase_percent: Decimal | None = None,
 ) -> Contract:
     """Close a contract by superseding it.
 
@@ -229,7 +230,12 @@ def renew(
     its end date. Renewing it carries those lifts back, except any that another
     contract has taken since: the renewal is how a lapsed customer is picked
     back up, and the lifts are most of what it is for.
+
+    `price_increase_percent` raises the copied fee and every carried line
+    price by that much, each rounded to cent on its own, so the successor's
+    lines add up to what the invoice will say.
     """
+    raise_by = price_increase_percent if copy_terms else None
     if contract.status not in (ContractStatus.ACTIVE, ContractStatus.EXPIRED):
         raise BusinessRuleError(ErrorCode.CONTRACT_NOT_RENEWABLE)
     if end_date <= start_date:
@@ -244,12 +250,13 @@ def renew(
         start_date=start_date,
         end_date=end_date,
         pricing_type=contract.pricing_type,
-        monthly_fee=contract.monthly_fee if copy_terms else None,
+        monthly_fee=raised(contract.monthly_fee, raise_by) if copy_terms else None,
         currency=contract.currency,
         vat_rate=contract.vat_rate if copy_terms else None,
         billing_period=contract.billing_period,
         auto_renew=contract.auto_renew,
         renewal_notice_days=contract.renewal_notice_days,
+        renewal_increase_percent=contract.renewal_increase_percent,
         previous_contract=contract,
     )
 
@@ -276,7 +283,7 @@ def renew(
             company_id=contract.company_id,
             contract=successor,
             elevator=line.elevator,
-            unit_price=line.unit_price if copy_terms else None,
+            unit_price=raised(line.unit_price, raise_by) if copy_terms else None,
             added_at=start_date,
         )
         # Picked back up: the reverse of `release_elevator`, by the same rule.
@@ -292,6 +299,14 @@ def renew(
         successor.status = ContractStatus.ACTIVE
         successor.save(update_fields=["status", "updated_at"])
     return successor
+
+
+def raised(price: Decimal | None, percent: Decimal | None) -> Decimal | None:
+    """`price` raised by `percent`, to the cent (kurus), half up. None stays None."""
+    if price is None or not percent:
+        return price
+    factor = (Decimal("100") + percent) / Decimal("100")
+    return (price * factor).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _lines_released_at_expiry(contract: Contract) -> list[ContractElevator]:
@@ -360,7 +375,12 @@ def expire(contract: Contract, *, today: date) -> ExpiryOutcome | None:
 
     if contract.auto_renew:
         start, end = next_term(contract.start_date, contract.end_date)
-        successor = renew(contract=contract, start_date=start, end_date=end)
+        successor = renew(
+            contract=contract,
+            start_date=start,
+            end_date=end,
+            price_increase_percent=contract.renewal_increase_percent,
+        )
         if successor.vat_rate is None:
             return ExpiryOutcome("auto_renewal_blocked", contract, successor)
         successor.status = ContractStatus.ACTIVE

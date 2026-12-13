@@ -30,9 +30,12 @@ from apps.users.models import User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 
 PASSWORD = "correct-horse-battery"
-TODAY = date.today()
+# The product's today, not the test process's: Django runs it in UTC, which
+# is a day behind Istanbul between midnight and three.
+TODAY = local_today()
 
 
 def api_for(user: User) -> APIClient:

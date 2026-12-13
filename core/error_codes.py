@@ -200,6 +200,10 @@ class ErrorCode(models.TextChoices):
         "DUPLICATE_INVOICE_NUMBER",
         "Another issued invoice of this company already has this number",
     )
+    PRICE_INCREASE_WITHOUT_TERMS = (
+        "PRICE_INCREASE_WITHOUT_TERMS",
+        "A price increase needs the terms copied: without them there are no prices",
+    )
     FAULT_VISIT_OTHER_ELEVATOR = (
         "FAULT_VISIT_OTHER_ELEVATOR",
         "The visit named as the fault's source is of another elevator",
