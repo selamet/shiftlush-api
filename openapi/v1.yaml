@@ -3,6 +3,76 @@ info:
   title: ShiftLush API
   version: v1
 paths:
+  /api/v1/assistant/ask/:
+    post:
+      operationId: assistant_ask_create
+      description: Answer a question about the firm's records. Read-only; cites its
+        sources.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Answer'
+          description: ''
+  /api/v1/assistant/settings/:
+    get:
+      operationId: assistant_settings_retrieve
+      description: Whether the firm uses the assistant, and how much of the month's
+        limit is used.
+      tags:
+      - assistant
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSettings'
+          description: ''
+    patch:
+      operationId: assistant_settings_partial_update
+      description: Whether the firm uses the assistant, and how much of the month's
+        limit is used.
+      tags:
+      - assistant
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAssistantSettingsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAssistantSettingsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAssistantSettingsRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantSettings'
+          description: ''
   /api/v1/attachments/:
     get:
       operationId: attachments_list
@@ -10760,6 +10830,38 @@ components:
       - buckets
       - currency
       - name
+    Answer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        question:
+          type: string
+          readOnly: true
+        answer:
+          type: string
+          readOnly: true
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/Source'
+          readOnly: true
+        remaining:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - answer
+      - created_at
+      - id
+      - question
+      - remaining
+      - sources
     ApplyRequest:
       type: object
       properties:
@@ -10775,6 +10877,19 @@ components:
       required:
       - amount
       - invoice
+    AskRequest:
+      type: object
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/TurnRequest'
+      required:
+      - question
     AssignedCustomersRequest:
       type: object
       properties:
@@ -10785,6 +10900,25 @@ components:
             format: uuid
       required:
       - customer_ids
+    AssistantSettings:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        configured:
+          type: boolean
+          readOnly: true
+          description: Whether the server has a model provider key at all.
+        monthly_limit:
+          type: integer
+          readOnly: true
+        used_this_month:
+          type: integer
+          readOnly: true
+      required:
+      - configured
+      - monthly_limit
+      - used_this_month
     Attachment:
       type: object
       description: |-
@@ -18838,6 +18972,11 @@ components:
           maxLength: 150
       required:
       - email
+    PatchedAssistantSettingsRequest:
+      type: object
+      properties:
+        enabled:
+          type: boolean
     PatchedBuildingWriteRequest:
       type: object
       properties:
@@ -22286,6 +22425,34 @@ components:
         * `queued` - Queued
         * `sent` - Sent
         * `failed` - Failed
+    Source:
+      type: object
+      properties:
+        key:
+          type: string
+          description: The key cited in the answer, e.g. "S1".
+        type:
+          $ref: '#/components/schemas/SourceTypeEnum'
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+      required:
+      - id
+      - key
+      - label
+      - type
+    SourceTypeEnum:
+      enum:
+      - fault
+      - customer
+      - planned_visit
+      type: string
+      description: |-
+        * `fault` - fault
+        * `customer` - customer
+        * `planned_visit` - planned_visit
     StaffRow:
       type: object
       properties:
@@ -23012,6 +23179,26 @@ components:
       - quantity
       - store
       - target
+    TurnRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/TurnRoleEnum'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+      - content
+      - role
+    TurnRoleEnum:
+      enum:
+      - user
+      - assistant
+      type: string
+      description: |-
+        * `user` - user
+        * `assistant` - assistant
     UnmatchedEnum:
       enum:
       - province
@@ -23340,6 +23527,9 @@ components:
       - EINVOICE_REFUSED
       - EINVOICE_NOT_CANCELLABLE
       - CHECK_IN_EXISTS
+      - ASSISTANT_NOT_SET_UP
+      - ASSISTANT_OFF
+      - ASSISTANT_LIMIT_REACHED
       - PROJECT_CLOSED
       - PROJECT_STAGE_NOT_ALLOWED
       - PART_USE_CLOSED
@@ -23446,6 +23636,9 @@ components:
         * `EINVOICE_REFUSED` - The e-invoice integrator refused the request or could not be reached
         * `EINVOICE_NOT_CANCELLABLE` - This e-invoice can no longer be cancelled from here
         * `CHECK_IN_EXISTS` - This visit or fault already has a location check-in
+        * `ASSISTANT_NOT_SET_UP` - The assistant is not connected on this server
+        * `ASSISTANT_OFF` - The assistant is turned off for this firm
+        * `ASSISTANT_LIMIT_REACHED` - The firm has used this month's assistant questions
         * `PROJECT_CLOSED` - This project is handed over or cancelled and can no longer change
         * `PROJECT_STAGE_NOT_ALLOWED` - A project only moves forward, one stage at a time, and is handed over last
         * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job

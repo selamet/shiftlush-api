@@ -1281,6 +1281,9 @@ class TestEveryModelIsScoped:
             "einvoice.EInvoice",
             # F10: over HTTP in the sweep above, and in tests/test_checkins.py.
             "checkins.CheckIn",
+            # F12: no detail routes; tests/test_assistant.py reads per firm.
+            "assistant.AssistantSettings",
+            "assistant.AssistantQuestion",
             # F11: over HTTP in the sweep above, and in tests/test_projects.py.
             "projects.Project",
             "projects.ProjectStep",

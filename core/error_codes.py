@@ -324,6 +324,15 @@ class ErrorCode(models.TextChoices):
         "CHECK_IN_EXISTS",
         "This visit or fault already has a location check-in",
     )
+    ASSISTANT_NOT_SET_UP = (
+        "ASSISTANT_NOT_SET_UP",
+        "The assistant is not connected on this server",
+    )
+    ASSISTANT_OFF = "ASSISTANT_OFF", "The assistant is turned off for this firm"
+    ASSISTANT_LIMIT_REACHED = (
+        "ASSISTANT_LIMIT_REACHED",
+        "The firm has used this month's assistant questions",
+    )
     PROJECT_CLOSED = (
         "PROJECT_CLOSED",
         "This project is handed over or cancelled and can no longer change",
