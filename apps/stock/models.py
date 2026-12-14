@@ -65,7 +65,7 @@ class StoreKind(models.TextChoices):
 
 
 class Store(CompanyOwnedModel):
-    """The main store (depo), or one technician's van (araç stoğu)."""
+    """The main store (depo), or one technician's van."""
 
     kind = models.CharField(max_length=10, choices=StoreKind.choices)
     name = models.CharField(max_length=120)

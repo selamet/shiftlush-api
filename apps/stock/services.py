@@ -25,6 +25,7 @@ from apps.ledger.posting import post, reverse_document
 from apps.maintenance.models import MaintenanceVisit
 from apps.notifications.models import NotificationKind
 from apps.notifications.services import notify
+from apps.stock.data.labels import PURCHASE_DESCRIPTION
 from apps.stock.models import (
     MovementKind,
     Part,
@@ -331,7 +332,7 @@ def record_purchase(
         date=date,
         source=MovementSource.PURCHASE,
         document=purchase,
-        description=f"Alış {purchase.document_no}".strip()[:500],
+        description=f"{PURCHASE_DESCRIPTION} {purchase.document_no}".strip()[:500],
         by=by,
     )
     return purchase
