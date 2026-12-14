@@ -371,8 +371,9 @@ def test_answers_copy_label_section_and_order(visit_fixture):
         rows = list(MaintenanceVisitItem.objects.order_by("order"))
     assert [row.order for row in rows] == list(range(1, 53))
     assert [row.label for row in rows] == [i.label for i in items]
-    assert rows[0].section == found[1].name
-    assert rows[40].section == found[6].name
+    # F5: grouped by the item's area; an item with none falls back to its period.
+    assert rows[0].section == items[0].category == "Kabin"
+    assert rows[40].section == (items[40].category or found[6].name)
     assert rows[40].template_item_id == items[40].pk
     assert rows[40].result == ChecklistResult.ATTENTION_NEEDED
     assert rows[40].note == "worn"

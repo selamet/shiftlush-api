@@ -18,10 +18,10 @@ from __future__ import annotations
 import calendar
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import NotRequired, TypedDict, cast
+from typing import Any, NotRequired, TypedDict, cast
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -214,9 +214,15 @@ def update_form_answers(*, visit: MaintenanceVisit, answers: list[FormAnswer]) -
     Each changed row is saved on its own so it is audited like any edit;
     corrections are rare and small.
     """
-    rows = {row.template_item_id: row for row in visit.items.filter(template_item__isnull=False)}
+    rows = {
+        row.template_item_id: row
+        for row in visit.items.filter(template_item__isnull=False).select_related("template_item")
+    }
     if any(answer["template_item"].pk not in rows for answer in answers):
         raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+    _require_notes(
+        answers, {pk: row.template_item for pk, row in rows.items() if row.template_item}
+    )
     for answer in answers:
         row = rows[answer["template_item"].pk]
         note = answer.get("note") or ""
@@ -225,6 +231,24 @@ def update_form_answers(*, visit: MaintenanceVisit, answers: list[FormAnswer]) -
         row.result = answer["result"]
         row.note = note
         row.save(update_fields=["result", "note", "updated_at"])
+
+
+def applies_to(item: ChecklistTemplateItem, drive_type: str) -> bool:
+    """F5: whether the item is on this lift's form. No drive types: every lift;
+    a lift whose drive type is not known yet: every item."""
+    return not item.drive_types or not drive_type or drive_type in item.drive_types
+
+
+def _require_notes(answers: list[FormAnswer], items: Mapping[Any, ChecklistTemplateItem]) -> None:
+    for answer in answers:
+        item = items.get(answer["template_item"].pk)
+        if (
+            item is not None
+            and item.requires_note
+            and answer["result"] == ChecklistResult.ATTENTION_NEEDED
+            and not (answer.get("note") or "").strip()
+        ):
+            raise field_error("items", ErrorCode.CHECKLIST_NOTE_REQUIRED)
 
 
 def _form_as_loaded(period: ChecklistPeriod, loaded_at: datetime) -> list[ChecklistTemplateItem]:
@@ -279,13 +303,20 @@ def record_form_answers(
     by_id = {item.pk: item for item in on_form}
     if any(answer["template_item"].pk not in by_id for answer in answers):
         raise field_error("items", ErrorCode.CHECKLIST_ITEM_NOT_IN_PERIOD)
+    _require_notes(answers, by_id)
 
     seen = [item for item in on_form if item.created_at <= loaded_at]
     if completed:
         answered = {answer["template_item"].pk for answer in answers}
+        # F5: an item for other drive types is not this lift's to answer.
+        drive = visit.drive_type or visit.elevator.drive_type
         # cumulative_items(period) as of loaded_at: live items of live periods.
         required = (
-            item.pk for item in seen if item.archived_at is None and item.period.archived_at is None
+            item.pk
+            for item in seen
+            if item.archived_at is None
+            and item.period.archived_at is None
+            and applies_to(item, drive)
         )
         if any(pk not in answered for pk in required):
             raise field_error("items", ErrorCode.CHECKLIST_INCOMPLETE)
@@ -301,7 +332,8 @@ def record_form_answers(
                 visit=visit,
                 template_item=item,
                 label=item.label,
-                section=item.period.name,
+                # F5: grouped by the item's area where it has one.
+                section=item.category or item.period.name,
                 order=position[item.pk],
                 result=answer["result"],
                 note=answer.get("note") or "",

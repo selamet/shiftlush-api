@@ -495,6 +495,7 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "UserRole": "apps.users.models.Role.choices",
         "PartUnit": "apps.stock.models.PartUnit.choices",
+        "DriveTypeEnum": "apps.elevators.models.DriveType.choices",
         "QuoteStatus": "apps.quotes.models.QuoteStatus.choices",
         "QuoteDecisionChannel": "apps.quotes.models.QuoteDecisionChannel.choices",
         "PaymentMethod": "apps.ledger.models.PaymentMethod.choices",

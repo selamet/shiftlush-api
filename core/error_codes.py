@@ -48,6 +48,10 @@ class ErrorCode(models.TextChoices):
         "A planned visit's day must fall inside its month",
     )
     PLANNED_DATE_IN_PAST = "PLANNED_DATE_IN_PAST", "A visit cannot be planned for a past day"
+    CHECKLIST_NOTE_REQUIRED = (
+        "CHECKLIST_NOTE_REQUIRED",
+        "An item marked attention needed says why, where the form asks for a note",
+    )
     CHECKLIST_INCOMPLETE = (
         "CHECKLIST_INCOMPLETE",
         "A completed visit answers every item its period listed when the form was loaded",

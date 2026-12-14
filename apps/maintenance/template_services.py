@@ -9,6 +9,7 @@ time (never `QuerySet.update`) so each change is audited like any other edit.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -111,7 +112,7 @@ def archive_period(period: ChecklistPeriod) -> ChecklistPeriod:
 
 
 @transaction.atomic
-def add_item(*, period: ChecklistPeriod, label: str) -> ChecklistTemplateItem:
+def add_item(*, period: ChecklistPeriod, label: str, **rules: Any) -> ChecklistTemplateItem:
     """Append an item after everything the period ever had, archived included."""
     # The period lock also serialises concurrent appends and an archive.
     period = _lock_period(period.pk)
@@ -119,15 +120,23 @@ def add_item(*, period: ChecklistPeriod, label: str) -> ChecklistTemplateItem:
         raise Http404
     last = ChecklistTemplateItem.objects.filter(period=period).aggregate(top=Max("order"))["top"]
     return ChecklistTemplateItem.objects.create(
-        company_id=period.company_id, period=period, label=label, order=(last or 0) + 1
+        company_id=period.company_id, period=period, label=label, order=(last or 0) + 1, **rules
     )
 
 
 @transaction.atomic
 def rename_item(item: ChecklistTemplateItem, *, label: str) -> ChecklistTemplateItem:
-    if label != item.label:
-        item.label = label
-        item.save(update_fields=["label", "updated_at"])
+    return edit_item(item, label=label)
+
+
+@transaction.atomic
+def edit_item(item: ChecklistTemplateItem, **changes: Any) -> ChecklistTemplateItem:
+    """The label and the F5 rules; a visit already recorded keeps what it copied."""
+    changed = [name for name, value in changes.items() if getattr(item, name) != value]
+    if changed:
+        for name in changed:
+            setattr(item, name, changes[name])
+        item.save(update_fields=[*changed, "updated_at"])
     return item
 
 
