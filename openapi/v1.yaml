@@ -2805,6 +2805,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/ElevatorDetail'
           description: ''
+  /api/v1/elevators/bulk/:
+    post:
+      operationId: elevators_bulk_create
+      description: 'Add N lifts to one building at once (F13): numbered names, the
+        shared fields on each. All of them or none.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+      tags:
+      - elevators
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ElevatorBulkCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ElevatorBulkCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ElevatorBulkCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ElevatorBulkResult'
+          description: ''
   /api/v1/elevators/by-qr/{token}/:
     get:
       operationId: elevators_by_qr_retrieve
@@ -3305,6 +3340,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReverseGeocode'
+          description: ''
+  /api/v1/imports/:
+    post:
+      operationId: imports_create
+      description: 'Checks every row of the sheet and, with commit, writes them: all
+        or nothing. The answer lists each row''s values and errors either way.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A commit retried with the same key is not written twice.
+      tags:
+      - imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/v1/imports/template/:
+    get:
+      operationId: imports_template_retrieve
+      description: The empty sheet for one kind, with a second sheet of instructions.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - buildings
+          - contacts
+          - contracts
+          - customers
+          - elevators
+          - openings
+        required: true
+      tags:
+      - imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/inspections/:
     get:
@@ -10752,6 +10844,10 @@ components:
           readOnly: true
         monthly_reports_enabled:
           type: boolean
+        support_channel_url:
+          type: string
+          format: uri
+          readOnly: true
         is_active:
           type: boolean
           readOnly: true
@@ -10766,6 +10862,7 @@ components:
       - is_active
       - legal_name
       - logo_url
+      - support_channel_url
     ComplexRead:
       type: object
       description: |-
@@ -12130,6 +12227,125 @@ components:
       - open_nonconformities
       - sealed_if_missed
       - type
+    ElevatorBulkCreateRequest:
+      type: object
+      properties:
+        building:
+          type: string
+          format: uuid
+        count:
+          type: integer
+          maximum: 50
+          minimum: 1
+        name_pattern:
+          type: string
+          minLength: 1
+          description: 'The name of each lift, "{n}" replaced by its number: "A Blok
+            {n}".'
+          maxLength: 80
+        start:
+          type: integer
+          maximum: 9999
+          minimum: 0
+          default: 1
+        shared:
+          $ref: '#/components/schemas/ElevatorBulkSharedRequest'
+      required:
+      - building
+      - count
+      - name_pattern
+    ElevatorBulkResult:
+      type: object
+      properties:
+        created:
+          type: integer
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - created
+      - ids
+    ElevatorBulkSharedRequest:
+      type: object
+      description: What every lift of a bulk add shares. Checked per lift on save.
+      properties:
+        category:
+          oneOf:
+          - $ref: '#/components/schemas/ElevatorCategory'
+          - $ref: '#/components/schemas/BlankEnum'
+        drive_type:
+          oneOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        control_type:
+          oneOf:
+          - $ref: '#/components/schemas/ControlTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        door_type:
+          oneOf:
+          - $ref: '#/components/schemas/DoorTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        has_car_door:
+          type: boolean
+          nullable: true
+        machine_room:
+          oneOf:
+          - $ref: '#/components/schemas/MachineRoomEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        capacity_kg:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        capacity_persons:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        stop_count:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        entrance_count:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        speed_mps:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        brand:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        manufacturer:
+          type: string
+          maxLength: 150
+        installer:
+          type: string
+          maxLength: 150
+        installation_date:
+          type: string
+          format: date
+          nullable: true
+        maintenance_interval_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        notes:
+          type: string
     ElevatorByQr:
       type: object
       description: |-
@@ -13421,6 +13637,100 @@ components:
           default: ''
       required:
       - pocket
+    ImportCellError:
+      type: object
+      properties:
+        column:
+          type: string
+          description: The column's header; empty for the whole row.
+        message:
+          type: string
+      required:
+      - column
+      - message
+    ImportKind:
+      enum:
+      - customers
+      - contacts
+      - buildings
+      - elevators
+      - contracts
+      - openings
+      type: string
+      description: |-
+        * `customers` - customers
+        * `contacts` - contacts
+        * `buildings` - buildings
+        * `elevators` - elevators
+        * `contracts` - contracts
+        * `openings` - openings
+    ImportRequestRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ImportKind'
+        file:
+          type: string
+          format: binary
+          description: Excel (.xlsx) or CSV, the header on the first row.
+        commit:
+          type: boolean
+          default: false
+          description: 'False previews: every row is checked and nothing is kept.'
+      required:
+      - file
+      - kind
+    ImportResult:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ImportKind'
+        problem:
+          type: string
+          description: Why the file itself could not be read, in Turkish; empty when
+            it was.
+        columns:
+          type: array
+          items:
+            type: string
+        total:
+          type: integer
+        invalid:
+          type: integer
+        committed:
+          type: boolean
+          description: True only when every row was valid and the caller asked to
+            commit.
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRow'
+      required:
+      - columns
+      - committed
+      - invalid
+      - kind
+      - problem
+      - rows
+      - total
+    ImportRow:
+      type: object
+      properties:
+        row:
+          type: integer
+          description: The row's number in the sheet, the header being 1.
+        values:
+          type: object
+          additionalProperties:
+            type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportCellError'
+      required:
+      - errors
+      - row
+      - values
     InspectionCreateRequest:
       type: object
       description: What the inspector's report says. The deadline is the server's.

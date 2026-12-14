@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.stock",
     "apps.notifications",
     "apps.messaging",
+    "apps.onboarding",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
     "apps.audit",
@@ -502,6 +503,7 @@ SPECTACULAR_SETTINGS = {
         "PartUnit": "apps.stock.models.PartUnit.choices",
         "DriveTypeEnum": "apps.elevators.models.DriveType.choices",
         "QuoteStatus": "apps.quotes.models.QuoteStatus.choices",
+        "ImportKind": "apps.onboarding.importer.KINDS",
         "QuoteDecisionChannel": "apps.quotes.models.QuoteDecisionChannel.choices",
         "PaymentMethod": "apps.ledger.models.PaymentMethod.choices",
         "ContactRole": "apps.customers.models.ContactRole.choices",
