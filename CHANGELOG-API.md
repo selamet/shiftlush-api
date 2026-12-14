@@ -685,6 +685,11 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **F2: thermal printing** (#142).
+  - `POST /print/qr/ {text}` returns `{svg}`: a QR code for the printable slip
+    on phones without Web Bluetooth. Signed-in users only.
+  - `GET /ledger/field-collections/` filters by `visit` and `fault`.
+
 - **F3: signed documents and public links** (#143).
   - `GET /faults/{id}/report.pdf`: the fault's A4 service report (no prices).
   - `document-links`: `POST` (`visit` or `fault`, returns the live link or
