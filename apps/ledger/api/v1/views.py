@@ -26,8 +26,10 @@ from rest_framework.serializers import BaseSerializer
 from rest_framework.views import APIView
 from rest_framework.viewsets import GenericViewSet
 
+from apps.billing.documents import PdfRenderingUnavailable
 from apps.billing.models import InvoiceDraft, InvoiceStatus
-from apps.ledger import finance, services, statement
+from apps.customers.models import Customer
+from apps.ledger import field, finance, services, statement
 from apps.ledger.api.v1.serializers import (
     AccountCreateSerializer,
     AccountDetailSerializer,
@@ -39,8 +41,11 @@ from apps.ledger.api.v1.serializers import (
     CollectionApplySerializer,
     CollectionCreateSerializer,
     CollectionReadSerializer,
+    FieldCollectionCreateSerializer,
+    FieldCollectionReadSerializer,
     FinanceQuerySerializer,
     FinanceSummarySerializer,
+    HandoverCreateSerializer,
     LedgerSettingsSerializer,
     ManualEntryCreateSerializer,
     ManualEntryReadSerializer,
@@ -50,6 +55,7 @@ from apps.ledger.api.v1.serializers import (
     OpenInvoiceSerializer,
     PaymentOutCreateSerializer,
     PaymentOutReadSerializer,
+    PocketSerializer,
     StatementQuerySerializer,
     StatementSentSerializer,
     StatementSerializer,
@@ -428,7 +434,7 @@ class CashAccountViewSet(
         if getattr(self, "request", None) is not None and self._picker_only():
             # No balance annotation: it is neither shown nor sortable here.
             return CashAccount.objects.all()
-        return with_cash_balance(CashAccount.objects.all())
+        return with_cash_balance(CashAccount.objects.select_related("holder"))
 
     def get_serializer_class(self) -> type[BaseSerializer[Any]]:
         if getattr(self, "request", None) is not None and self._picker_only():
@@ -764,7 +770,8 @@ class OpeningBalanceViewSet(_DocumentViewSet[OpeningBalance]):
 
 
 class LedgerSettingsView(APIView):
-    """The ledger's settings for the firm: the closed-through date.
+    """The ledger's settings for the firm: the closed-through date, and the
+    most one field collection may be (F1).
 
     A singleton with no id, like `/company`: the only firm a request can
     address is its own. Owner and accountant.
@@ -773,25 +780,41 @@ class LedgerSettingsView(APIView):
     resource = "ledger_admin"
     permission_classes = [RolePermission]
 
+    @staticmethod
+    def _read(company: Any) -> Response:
+        return Response(
+            LedgerSettingsSerializer(
+                {
+                    "closed_through": company.ledger_closed_through,
+                    "field_collection_limit": company.field_collection_limit,
+                }
+            ).data
+        )
+
     @extend_schema(responses={200: LedgerSettingsSerializer})
     def get(self, request: Request) -> Response:
-        company = authenticated_company(request)
-        return Response(
-            LedgerSettingsSerializer({"closed_through": company.ledger_closed_through}).data
-        )
+        return self._read(authenticated_company(request))
 
     @extend_schema(request=LedgerSettingsSerializer, responses={200: LedgerSettingsSerializer})
     def patch(self, request: Request) -> Response:
+        """Change what was sent; a field left out stays as it is."""
         form = LedgerSettingsSerializer(data=request.data)
         form.is_valid(raise_exception=True)
-        company = services.set_closed_through(
-            authenticated_company_id(request),
-            form.validated_data["closed_through"],
-            by=authenticated_user(request),
-        )
-        return Response(
-            LedgerSettingsSerializer({"closed_through": company.ledger_closed_through}).data
-        )
+        data = form.validated_data
+        company = authenticated_company(request)
+        if "closed_through" in data:
+            company = services.set_closed_through(
+                authenticated_company_id(request),
+                data["closed_through"],
+                by=authenticated_user(request),
+            )
+        if "field_collection_limit" in data:
+            company = services.set_field_collection_limit(
+                authenticated_company_id(request),
+                data["field_collection_limit"],
+                by=authenticated_user(request),
+            )
+        return self._read(company)
 
 
 # The finance summary --------------------------------------------------------------
@@ -815,3 +838,133 @@ class FinanceViewSet(GenericViewSet[Account]):
         query.is_valid(raise_exception=True)
         result = finance.summary(query.validated_data["period"], local_today())
         return Response(FinanceSummarySerializer(result).data)
+
+
+# Field collections (F1) -------------------------------------------------------------
+
+
+class FieldCollectionFilter(_DatedFilter):
+    collected_by = django_filters.UUIDFilter(field_name="created_by")
+
+    class Meta:
+        model = Collection
+        fields = ["date", "collected_by"]
+
+
+class FieldCollectionViewSet(
+    ReplayProtectedCreate,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    GenericViewSet[Collection],
+):
+    """Money taken in the field (F1): recorded by the technician, read back by them.
+
+    A technician reads the collections they took; whoever reads the ledger
+    reads everyone's. Cancelling is the office's, at `/collections/{id}/cancel/`.
+    """
+
+    resource = "field_collection"
+    permission_classes = [RolePermission]
+    http_method_names = ["get", "post", "head", "options"]
+    idempotency_key_required = True
+    queryset = Collection.objects.none()
+    serializer_class = FieldCollectionReadSerializer
+    filterset_class = FieldCollectionFilter
+    ordering = ["-date", "-created_at", "-id"]
+
+    def get_queryset(self) -> QuerySet[Collection]:
+        user = authenticated_user(self.request)
+        collections = Collection.objects.select_related("account", "cash_account", "created_by")
+        if may(user, "ledger", READ):
+            return collections
+        return collections.filter(created_by=user)
+
+    def get_serializer_context(self) -> dict[str, Any]:
+        context: dict[str, Any] = dict(super().get_serializer_context())
+        user = authenticated_user(self.request)
+        customers = Customer.objects.all()
+        if getattr(user, "is_scoped", False):
+            assigned = user.customer_assignments.values_list("customer_id", flat=True)
+            customers = customers.filter(pk__in=list(assigned))
+        context["customers"] = customers
+        return context
+
+    @extend_schema(
+        request=FieldCollectionCreateSerializer,
+        responses={201: FieldCollectionReadSerializer},
+        parameters=[IDEMPOTENCY_KEY],
+    )
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        """Record money taken from a customer; it pays their oldest invoices first."""
+        form = FieldCollectionCreateSerializer(
+            data=request.data, context=self.get_serializer_context()
+        )
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        collection = field.record_field_collection(
+            customer=data["customer"],
+            amount=data["amount"],
+            method=data["method"],
+            note=data["note"],
+            visit=data.get("visit"),
+            fault=data.get("fault"),
+            by=authenticated_user(request),
+        )
+        fresh = self.get_queryset().get(pk=collection.pk)
+        return Response(self.get_serializer(fresh).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: PocketSerializer})
+    @action(detail=False, methods=["get"], pagination_class=None)
+    def pocket(self, request: Request) -> Response:
+        """What the caller holds now, and what they collected today."""
+        summary = field.pocket_summary(authenticated_user(request))
+        return Response(
+            PocketSerializer(
+                {
+                    "pocket": summary.pocket.pk if summary.pocket is not None else None,
+                    "balance": summary.balance,
+                    "today_total": summary.today_total,
+                    "today_count": summary.today_count,
+                }
+            ).data
+        )
+
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"], pagination_class=None)
+    def receipt(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """The numbered receipt (makbuz) as a PDF. `503` where the renderer is not installed."""
+        collection = self.get_object()
+        try:
+            pdf = field.render_receipt_pdf(collection)
+        except PdfRenderingUnavailable as exc:
+            raise ServiceUnavailable() from exc
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="makbuz-{collection.number}.pdf"'
+        return response
+
+
+class HandoverView(APIView):
+    """The office takes a technician's cash into a till (F1): a cash transfer."""
+
+    resource = "ledger_handover"
+    permission_classes = [RolePermission]
+    idempotency_key_required = True
+
+    @extend_schema(
+        request=HandoverCreateSerializer,
+        responses={201: TransferReadSerializer},
+        parameters=[IDEMPOTENCY_KEY],
+    )
+    @replay_protected
+    def post(self, request: Request) -> Response:
+        form = HandoverCreateSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        transfer = field.record_handover(
+            pocket=data["pocket"],
+            amount=data.get("amount"),
+            to_cash=data.get("to_cash"),
+            note=data["note"],
+            by=authenticated_user(request),
+        )
+        return Response(TransferReadSerializer(transfer).data, status=status.HTTP_201_CREATED)

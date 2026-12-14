@@ -2409,7 +2409,9 @@ class TestApi:
         )
         url = reverse("customer-detail", args=[books.customer.pk])
 
-        assert "accounts" not in api_for(tech).get(url).json()
+        # Since F1 the technician collects at the door, so is shown what is owed.
+        (account,) = api_for(tech).get(url).json()["accounts"]
+        assert account["balance"] == "100.00"
         for role in (Role.OPERATIONS, Role.ACCOUNTANT, Role.ADMIN):
             (account,) = api_for(staff(books.company, role)).get(url).json()["accounts"]
             assert (account["id"], account["balance"]) == (str(books.account.pk), "100.00")

@@ -91,6 +91,17 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     # Sending a statement is the ledger readers' (operations gets none).
     ("ledger_statement_send", READ): set(),
     ("ledger_statement_send", WRITE): {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
+    # F1: technicians collect in the field; the office takes the cash back.
+    ("field_collection", READ): {
+        Role.OWNER,
+        Role.ADMIN,
+        Role.OPERATIONS,
+        Role.TECHNICIAN,
+        Role.ACCOUNTANT,
+    },
+    ("field_collection", WRITE): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+    ("ledger_handover", READ): set(),
+    ("ledger_handover", WRITE): {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
 }
 
 

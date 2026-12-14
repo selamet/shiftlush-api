@@ -21,6 +21,7 @@ from rest_framework import serializers
 
 from apps.billing.models import InvoiceDraft
 from apps.customers.models import Customer
+from apps.faults.models import Fault
 from apps.ledger.balances import account_balance, cash_balance
 from apps.ledger.finance import PERIODS
 from apps.ledger.models import (
@@ -41,6 +42,7 @@ from apps.ledger.models import (
     Transfer,
     TransferKind,
 )
+from apps.maintenance.models import MaintenanceVisit
 from apps.users.models import User
 from core.error_codes import ErrorCode
 from core.exceptions import field_error
@@ -173,6 +175,9 @@ class AccountTotalsSerializer(serializers.Serializer[Any]):
 
 class CashAccountReadSerializer(serializers.ModelSerializer[CashAccount]):
     balance = serializers.SerializerMethodField()
+    holder_name = serializers.SerializerMethodField(
+        help_text="Whose pocket this is (F1); blank for any other cash account."
+    )
 
     class Meta:
         model = CashAccount
@@ -184,10 +189,16 @@ class CashAccountReadSerializer(serializers.ModelSerializer[CashAccount]):
             "currency",
             "iban",
             "is_active",
+            "holder",
+            "holder_name",
             "balance",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_holder_name(self, cash: CashAccount) -> str:
+        holder = cash.holder
+        return (holder.full_name or holder.email) if holder is not None else ""
 
     @extend_schema_field(_CASH_BALANCE)
     def get_balance(self, cash: CashAccount) -> str:
@@ -252,6 +263,8 @@ class CollectionReadSerializer(serializers.ModelSerializer[Collection]):
             "date",
             "note",
             "applies",
+            "visit",
+            "fault",
             "cancelled_at",
             "created_at",
         ]
@@ -521,11 +534,122 @@ class OpeningBalanceCreateSerializer(_DocumentWriteSerializer):
 class LedgerSettingsSerializer(StrictMixin, serializers.Serializer[Any]):
     closed_through = serializers.DateField(
         allow_null=True,
+        required=False,
         help_text=(
             "The books are closed through this day, inclusive: nothing can be dated "
             "on or before it. Null: nothing is closed. Not after today."
         ),
     )
+    field_collection_limit = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        allow_null=True,
+        required=False,
+        help_text="The most one field collection may be (F1). Null: no limit.",
+    )
+
+
+# Field collections (F1) -------------------------------------------------------------
+
+
+class FieldCollectionReadSerializer(serializers.ModelSerializer[Collection]):
+    """A collection as the person who took it sees it: who paid, how much, the
+    receipt number. No ledger detail beyond that."""
+
+    customer = serializers.SerializerMethodField()
+    customer_name = serializers.CharField(source="account.name", read_only=True)
+    collected_by = serializers.UUIDField(source="created_by_id", read_only=True, allow_null=True)
+    collected_by_name = serializers.SerializerMethodField()
+    cash_account_name = serializers.CharField(source="cash_account.name", read_only=True)
+
+    class Meta:
+        model = Collection
+        fields = [
+            "id",
+            "number",
+            "customer",
+            "customer_name",
+            "amount",
+            "currency",
+            "method",
+            "date",
+            "note",
+            "visit",
+            "fault",
+            "cash_account",
+            "cash_account_name",
+            "collected_by",
+            "collected_by_name",
+            "cancelled_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    currency = serializers.CharField(source="account.currency", read_only=True)
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_customer(self, collection: Collection) -> str | None:
+        customer_id = collection.account.customer_id
+        return str(customer_id) if customer_id is not None else None
+
+    def get_collected_by_name(self, collection: Collection) -> str:
+        user = collection.created_by
+        return (user.full_name or user.email) if user is not None else ""
+
+
+class FieldCollectionCreateSerializer(StrictMixin, serializers.Serializer[Any]):
+    customer = _related(Customer, "Who paid. A technician: an assigned customer.")
+    amount = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        help_text="Above zero, to the cent; not above the firm's field limit.",
+    )
+    method = serializers.ChoiceField(
+        choices=PaymentMethod.choices,
+        help_text="Cash goes to the collector's pocket; the rest to the default till.",
+    )
+    note = serializers.CharField(required=False, allow_blank=True, default="")
+    visit = _related(
+        MaintenanceVisit, "The visit it was taken at.", required=False, allow_null=True
+    )
+    fault = _related(Fault, "The fault it was taken at.", required=False, allow_null=True)
+
+    def get_fields(self) -> dict[str, Any]:
+        fields = super().get_fields()
+        _scope(fields, "customer", self.context.get("customers", Customer.objects.none()))
+        _scope(fields, "visit", MaintenanceVisit.objects.all())
+        _scope(fields, "fault", Fault.objects.all())
+        return fields
+
+
+class PocketSerializer(serializers.Serializer[Any]):
+    pocket = serializers.UUIDField(allow_null=True, help_text="The caller's pocket, if any.")
+    balance = _CASH_BALANCE
+    today_total = serializers.DecimalField(max_digits=16, decimal_places=2, read_only=True)
+    today_count = serializers.IntegerField(read_only=True)
+
+
+class HandoverCreateSerializer(StrictMixin, serializers.Serializer[Any]):
+    pocket = _related(CashAccount, "The technician's pocket.")
+    to_cash = _related(
+        CashAccount, "Where the cash goes. The default till when omitted.", required=False
+    )
+    amount = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+        help_text="The whole pocket when omitted.",
+    )
+    note = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def get_fields(self) -> dict[str, Any]:
+        fields = super().get_fields()
+        _scope(fields, "pocket", CashAccount.objects.filter(role=CashAccountRole.POCKET))
+        _scope(fields, "to_cash", CashAccount.objects.filter(is_active=True))
+        return fields
 
 
 # The finance summary --------------------------------------------------------------

@@ -283,6 +283,19 @@ _RESOURCES: list[Resource] = [
     # the books themselves, the owner's and the accountant's alone. Cancelling
     # one of those documents voids it, hence DELETE.
     _resource("ledger_admin", "money", read={OWNER, ACCT}, write={OWNER, ACCT}, delete=True),
+    # F1: money taken in the field. The technician collects from assigned
+    # customers only (scoped), into their own pocket, and reads their own
+    # collections and receipts; whoever reads the ledger reads them all.
+    # Cancelling is the office's, through `ledger_document`.
+    _resource(
+        "field_collection",
+        "money",
+        read={OWNER, ADMIN, OPS, TECH, ACCT},
+        write={OWNER, ADMIN, OPS, TECH},
+        scopable=True,
+    ),
+    # F1: the office takes a technician's cash back into a till.
+    _resource("ledger_handover", "money", write={OWNER, ADMIN, ACCT}),
     # Who receives which notification, matching today's hard-wired recipients.
     # contracts/tasks.py
     _notify("notify_contract", "customers", {OWNER, ADMIN}),

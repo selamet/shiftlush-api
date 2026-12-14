@@ -685,6 +685,24 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **Collecting in the field (F1)** (GH-141).
+  - `POST /ledger/field-collections/` (Idempotency-Key): `customer`, `amount`,
+    `method`, `note`, optional `visit` and `fault` (the customer's own). Cash
+    goes to the collector's pocket, transfer and card to the default till; it
+    pays the oldest open invoices first. A technician collects from assigned
+    customers only, up to the firm's `field_collection_limit`.
+  - `GET /ledger/field-collections/` (own, or all for ledger readers; filters
+    `date_after`, `date_before`, `collected_by`), `GET .../pocket/` (balance,
+    `today_total`, `today_count`), `GET .../{id}/receipt/` (PDF makbuz).
+  - `POST /ledger/handovers/` (Idempotency-Key): `pocket`, optional `amount`
+    (whole pocket by default) and `to_cash` (default till), `note`; a cash
+    transfer, `201` with the transfer.
+  - Cash accounts: `role` may be `pocket`; new `holder`, `holder_name`.
+    Collections: new `visit`, `fault`. Ledger settings: new
+    `field_collection_limit`; `PATCH` changes only the fields sent.
+  - Customers' `accounts` balances are shown to technicians too.
+  - New permission resources `field_collection` and `ledger_handover`.
+
 - **The firm's maintenance form and every answer by its label** (GH-169).
   - `GET /maintenance/checklist-template/` returns the firm's template (`id`,
     `name`, `loaded_at`, `periods[]` with `id`, `name`, `months`, `items[]` with

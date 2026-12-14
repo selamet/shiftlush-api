@@ -59,6 +59,11 @@ class Company(SoftDeleteModel):
     # The ledger (F0): no movement may be dated on or before this day. An
     # owner setting, empty by default, that freezes the months already closed.
     ledger_closed_through = models.DateField(null=True, blank=True)
+    # F1: the most one field collection may be, in the firm's currency. Empty
+    # means no limit. Set by the owner or the accountant.
+    field_collection_limit = models.DecimalField(
+        max_digits=14, decimal_places=2, null=True, blank=True
+    )
 
     is_active = models.BooleanField(default=True)
 

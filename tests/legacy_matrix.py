@@ -181,4 +181,14 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: {Role.OWNER, Role.ACCOUNTANT},
         WRITE: {Role.OWNER, Role.ACCOUNTANT},
     },
+    # F1: money taken in the field, technicians included; the office takes
+    # the cash back.
+    "field_collection": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
+        WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+    },
+    "ledger_handover": {
+        READ: set(),
+        WRITE: {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
+    },
 }
