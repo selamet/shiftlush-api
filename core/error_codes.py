@@ -303,6 +303,7 @@ class ErrorCode(models.TextChoices):
     SMS_OPT_OUT_MISSING = (
         "SMS_OPT_OUT_MISSING",
         "A commercial SMS needs the firm's opt-out line in its settings",
+    )
     NOTE_MOVE_NOT_ALLOWED = (
         "NOTE_MOVE_NOT_ALLOWED",
         "The cheque or note cannot move to that status from where it is",
