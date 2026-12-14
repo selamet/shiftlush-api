@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "apps.quotes",
     "apps.reports",
     "apps.ledger",
+    "apps.sharing",
     "apps.notifications",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
@@ -455,6 +456,9 @@ REST_FRAMEWORK = {
         # apps.faults.throttling.
         "public_fault_token": env("PUBLIC_FAULT_TOKEN_RATE_LIMIT", default="5/hour"),
         "public_fault_address": env("PUBLIC_FAULT_ADDRESS_RATE_LIMIT", default="20/hour"),
+        # F3: opening a shared document. Per address; a token is 32 random
+        # characters, so this is about load, not guessing.
+        "public_document": env("PUBLIC_DOCUMENT_RATE_LIMIT", default="60/hour"),
         # The customer portal (M6), per portal account. Lower than the staff
         # limit: a building manager reads a handful of screens, and an account
         # whose password leaked should not be able to page through the whole
@@ -521,6 +525,7 @@ SPECTACULAR_SETTINGS = {
         "CashAccountKind": "apps.ledger.models.CashKind.choices",
         "CashAccountRole": "apps.ledger.models.CashAccountRole.choices",
         "TransferKind": "apps.ledger.models.TransferKind.choices",
+        "DocumentKind": "apps.sharing.models.DocumentKind.choices",
         "LedgerDirection": "apps.ledger.models.Direction.choices",
         "CashDirection": "apps.ledger.models.CashDirection.choices",
         "MovementSource": "apps.ledger.models.MovementSource.choices",

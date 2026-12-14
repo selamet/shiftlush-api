@@ -129,6 +129,8 @@ class MaintenanceVisitReadSerializer(serializers.ModelSerializer[MaintenanceVisi
             "serial_number",
             "technician_signature_status",
             "technician_signature_state",
+            "rating",
+            "rating_comment",
             "opened_faults",
             "created_at",
             "updated_at",
@@ -309,13 +311,21 @@ class MaintenanceVisitWriteSerializer(StrictMixin, serializers.ModelSerializer[M
             "drive_type",
             "serial_number",
             "technician_signature_status",
+            "rating",
+            "rating_comment",
         ]
         extra_kwargs = {
+            "rating": {
+                "min_value": 1,
+                "max_value": 5,
+                "help_text": "The building's rating of the visit, 1 to 5 (F3). Optional.",
+            },
+            "rating_comment": {"help_text": "The building's comment, with the rating. Optional."},
             "technician_signature_status": {
                 "help_text": "signed when the technician signed the form; the image follows "
                 "as an attachment. Required on a completed visit with a period recorded by "
                 "the technician named on it."
-            }
+            },
         }
 
     def get_fields(self) -> dict[str, Any]:

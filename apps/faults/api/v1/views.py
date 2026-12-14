@@ -10,6 +10,8 @@ from typing import Any
 
 import django_filters
 from django.db.models import Case, IntegerField, QuerySet, Value, When
+from django.http import HttpResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.decorators import action
@@ -17,7 +19,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.faults import services
+from apps.faults import documents, services
 from apps.faults.api.v1.serializers import (
     AssignSerializer,
     CancelSerializer,
@@ -132,6 +134,12 @@ class FaultViewSet(TenantViewSet[Fault]):
         return self.update(request, *args, **kwargs)
 
     @extend_schema(request=AssignSerializer, responses={200: FaultReadSerializer})
+    @extend_schema(responses={(200, "application/pdf"): OpenApiTypes.BINARY})
+    @action(detail=True, methods=["get"], url_path="report.pdf", url_name="report-pdf")
+    def report_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """The A4 service report (F3). `503` where the renderer is not installed."""
+        return documents.report_pdf_response(self.get_object())
+
     @action(detail=True, methods=["post"])
     def assign(self, request: Request, pk: str | None = None) -> Response:
         """Send a technician, or send a different one. From `open` or `assigned`."""

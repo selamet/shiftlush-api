@@ -126,6 +126,7 @@ keeps its own question and section) and whichever company the visit belongs to.
         </td>
       </tr>
     </table>
+    {% if visit.rating %}<div class="panel"><h4>Müşteri değerlendirmesi</h4><div class="text">{{ visit.rating }} / 5{% if visit.rating_comment %} · {{ visit.rating_comment }}{% endif %}</div></div>{% endif %}
     {% if visit.amended_after_signature %}<div class="amended">Bu form imzadan sonra düzeltildi.</div>{% endif %}
   </body>
 </html>

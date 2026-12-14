@@ -114,6 +114,10 @@ class MaintenanceVisit(CompanyOwnedModel):
     technician_signature_status = models.CharField(
         max_length=20, choices=[("signed", "Signed")], blank=True
     )
+    # F3: what the building thought of the visit, given with the signature.
+    # Both optional; a rating is 1 to 5.
+    rating = models.PositiveSmallIntegerField(null=True, blank=True)
+    rating_comment = models.TextField(max_length=1000, blank=True)
 
     class Meta:
         db_table = "maintenance_visit"
@@ -122,6 +126,10 @@ class MaintenanceVisit(CompanyOwnedModel):
             models.CheckConstraint(
                 condition=models.Q(status__in=VisitStatus.values),
                 name="maintenance_visit_status_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rating__isnull=True) | models.Q(rating__gte=1, rating__lte=5),
+                name="maintenance_visit_rating_range",
             ),
             models.CheckConstraint(
                 condition=models.Q(signature_status__in=[*SignatureStatus.values, ""]),
