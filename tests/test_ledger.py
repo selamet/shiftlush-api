@@ -385,6 +385,8 @@ class TestMovementConstraints:
             "transfer",
             "opening",
             "reversal",
+            # F4: parts bought from a supplier.
+            "purchase",
         }
 
 

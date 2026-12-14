@@ -292,6 +292,14 @@ class ErrorCode(models.TextChoices):
         "PERIOD_CLOSED",
         "The date falls in a period the firm has closed",
     )
+    STOCK_INSUFFICIENT = (
+        "STOCK_INSUFFICIENT",
+        "The store does not hold that many of this part",
+    )
+    PART_USE_CLOSED = (
+        "PART_USE_CLOSED",
+        "Parts can no longer be added to or taken off this job",
+    )
     ALREADY_REVERSED = (
         "ALREADY_REVERSED",
         "This document has already been cancelled",

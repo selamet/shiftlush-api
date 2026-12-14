@@ -196,4 +196,14 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
         WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
     },
+    # F4: stock, written by the office and the accountant (purchases), and
+    # parts used on jobs, recorded and taken back by the field and the office.
+    "stock": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
+        WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.ACCOUNTANT},
+    },
+    "part_usage": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
+        WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+    },
 }
