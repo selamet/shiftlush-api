@@ -378,6 +378,12 @@ class CashAccountWriteSerializer(StrictMixin, serializers.ModelSerializer[CashAc
         model = CashAccount
         fields = ["kind", "name", "currency", "iban", "is_active"]
 
+    def validate_kind(self, value: str) -> str:
+        # F6: the notes portfolios are the system's, made on first use.
+        if value == CashKind.NOTES:
+            raise serializers.ValidationError("Made by the system for cheques and notes.")
+        return value
+
     def validate_currency(self, value: str) -> str:
         cash = self.instance
         if (

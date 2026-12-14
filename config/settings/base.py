@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     "apps.messaging",
     "apps.einvoice",
     "apps.onboarding",
+    "apps.notes",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
     "apps.audit",
@@ -536,6 +537,9 @@ SPECTACULAR_SETTINGS = {
         "EInvoiceStatus": "apps.einvoice.models.EInvoiceStatus.choices",
         "SmsEvent": "apps.messaging.models.SmsEvent.choices",
         "AutomaticSmsEvent": "apps.messaging.api.v1.serializers.AUTOMATIC",
+        "NoteKind": "apps.notes.models.NoteKind.choices",
+        "NoteStatus": "apps.notes.models.NoteStatus.choices",
+        "NoteSide": "apps.notes.models.NoteSide.choices",
         "InvoiceStatus": "apps.billing.models.InvoiceStatus.choices",
         "InvoiceLineKind": "apps.billing.models.InvoiceLineKind.choices",
         "NotificationKind": "apps.notifications.models.NotificationKind.choices",

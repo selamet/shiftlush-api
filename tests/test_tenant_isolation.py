@@ -493,6 +493,22 @@ def _build_firm(letter: str, seed: int) -> Firm:
             by=owner,
         )
         usage = stock.use_part(part=part, quantity=Decimal("1"), fault=fault, by=owner)
+        # F6: a cheque, as a bare row: posting it would move the totals the
+        # ledger assertions below are written against.
+        from apps.notes.models import Note
+
+        cheque = Note.objects.create(
+            company=company,
+            side="received",
+            kind="cheque",
+            number=f"CK-{letter}",
+            account=account,
+            amount=Decimal("40.00"),
+            currency="TRY",
+            date=TODAY,
+            due_date=TODAY,
+            status="in_hand",
+        )
         # F9: an e-invoice, as a bare row on the draft.
         from django.utils import timezone as tz
 
@@ -546,6 +562,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "stock-store": store,
             "stock-purchase": purchase,
             "part-usage": usage,
+            "note": cheque,
             "e-invoice": einvoice,
         },
     )
@@ -1222,6 +1239,9 @@ class TestEveryModelIsScoped:
             # F7: the log is list-only; both are tested in tests/test_messaging.py.
             "messaging.MessagingSettings",
             "messaging.SmsMessage",
+            # F6: over HTTP in the sweep above, and in tests/test_notes.py.
+            "notes.Note",
+            "notes.NoteEvent",
             # F9: over HTTP in the sweep above, and in tests/test_einvoice.py.
             "einvoice.EInvoice",
             "einvoice.EInvoiceSettings",

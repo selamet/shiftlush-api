@@ -387,6 +387,8 @@ class TestMovementConstraints:
             "reversal",
             # F4: parts bought from a supplier.
             "purchase",
+            # F6: cheques and promissory notes.
+            "note",
         }
 
 

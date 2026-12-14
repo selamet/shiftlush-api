@@ -53,6 +53,7 @@ urlpatterns = [
                 path("", include("apps.messaging.api.v1.urls")),
                 path("", include("apps.einvoice.api.v1.urls")),
                 path("", include("apps.onboarding.api.v1.urls")),
+                path("", include("apps.notes.api.v1.urls")),
                 path("", include("apps.audit.api.v1.urls")),
             ]
         ),
