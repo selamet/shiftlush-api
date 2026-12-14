@@ -693,6 +693,18 @@ carried as compatibility shims nobody will ever remove.
   resources `assistant` and `assistant_settings`; new error codes
   `ASSISTANT_NOT_SET_UP`, `ASSISTANT_OFF` and `ASSISTANT_LIMIT_REACHED`.
 
+- **Installation and modernisation projects (F11).** `/projects/` tracks a
+  new lift or a modernisation from quote to handover through seven fixed
+  stages (`quote`, `contract`, `design`, `manufacture`, `installation`,
+  `testing`, `handover`), each with a planned date, a done date, a
+  responsible user and a note (`POST /projects/{id}/step/`). `advance` moves
+  one stage forward; `handover` creates the lift (or updates the existing
+  one for a modernisation); `cancel` reverses every posted instalment.
+  Instalments must add up to `amount`; each is posted to the customer's
+  account on its due date by a daily job (ledger source `project`). Filters:
+  `status`, `stage`, `kind`, `customer`. New resource `projects`; new error
+  codes `PROJECT_CLOSED` and `PROJECT_STAGE_NOT_ALLOWED`.
+
 - **Location check-in (F10).** `POST /check-ins/`, with `visit` or `fault`,
   `latitude`, `longitude` and `accuracy_m`, records where the technician's
   phone was. It is judged `on_site`, `away` or `unknown` against the

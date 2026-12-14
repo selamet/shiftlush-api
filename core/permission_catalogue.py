@@ -306,6 +306,9 @@ _RESOURCES: list[Resource] = [
     # is their own role's reads. Whether the firm uses it is the owner's call.
     _resource("assistant", "company", read=_ALL, write=_ALL),
     _resource("assistant_settings", "company", read={OWNER, ADMIN}, write={OWNER, ADMIN}),
+    # F11: installation and modernisation projects. The office runs them; the
+    # accountant reads them for the instalments they post.
+    _resource("projects", "work", read={OWNER, ADMIN, OPS, ACCT}, write={OWNER, ADMIN, OPS}),
     # F3: public, revocable links to a visit's form or a fault's report.
     # Write covers making and revoking one.
     _resource(

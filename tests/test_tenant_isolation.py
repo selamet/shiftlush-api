@@ -538,6 +538,25 @@ def _build_firm(letter: str, seed: int) -> Firm:
             verdict="unknown",
             recorded_at=tz.now(),
         )
+        # F11: an installation project for the lift's building.
+        from apps.projects.models import Project, ProjectInstalment, ProjectStep
+
+        project = Project.objects.create(
+            company=company,
+            customer=visit.elevator.building.customer,
+            building=visit.elevator.building,
+            kind="installation",
+            title=f"Project {letter}",
+            amount=Decimal("1000.00"),
+        )
+        ProjectStep.objects.create(company=company, project=project, stage="quote", position=0)
+        ProjectInstalment.objects.create(
+            company=company,
+            project=project,
+            label="All",
+            due_date=tz.localdate(),
+            amount=Decimal("1000.00"),
+        )
 
     return Firm(
         company=company,
@@ -579,6 +598,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "note": cheque,
             "e-invoice": einvoice,
             "check-in": check_in,
+            "project": project,
         },
     )
 
@@ -1264,6 +1284,10 @@ class TestEveryModelIsScoped:
             # F12: no detail routes; tests/test_assistant.py reads per firm.
             "assistant.AssistantSettings",
             "assistant.AssistantQuestion",
+            # F11: over HTTP in the sweep above, and in tests/test_projects.py.
+            "projects.Project",
+            "projects.ProjectStep",
+            "projects.ProjectInstalment",
             "einvoice.EInvoiceSettings",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.

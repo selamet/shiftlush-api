@@ -210,6 +210,11 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: {Role.OWNER, Role.ADMIN},
         WRITE: {Role.OWNER, Role.ADMIN},
     },
+    # F11: installation and modernisation projects, run by the office.
+    "projects": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.ACCOUNTANT},
+        WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS},
+    },
     # F3: public document links, made and revoked by the field and the office.
     "document_link": {
         READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},

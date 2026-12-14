@@ -8940,6 +8940,312 @@ paths:
               schema:
                 $ref: '#/components/schemas/QrSvg'
           description: ''
+  /api/v1/projects/:
+    get:
+      operationId: projects_list
+      description: New lifts and modernisations, from the quote to the handover.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - installation
+          - modernisation
+        description: |-
+          * `installation` - New installation
+          * `modernisation` - Modernisation
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: stage
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - contract
+            - design
+            - handover
+            - installation
+            - manufacture
+            - quote
+            - testing
+        description: |-
+          * `quote` - Quote
+          * `contract` - Contract
+          * `design` - Design and permit
+          * `manufacture` - Manufacture and order
+          * `installation` - Installation
+          * `testing` - Testing and CE
+          * `handover` - Handover
+        explode: true
+        style: form
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - active
+            - cancelled
+            - handed_over
+        description: |-
+          * `active` - Active
+          * `handed_over` - Handed over
+          * `cancelled` - Cancelled
+        explode: true
+        style: form
+      tags:
+      - projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProjectList'
+          description: ''
+    post:
+      operationId: projects_create
+      description: A project with its stages and, optionally, its payment schedule.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/:
+    get:
+      operationId: projects_retrieve
+      description: New lifts and modernisations, from the quote to the handover.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+    patch:
+      operationId: projects_partial_update
+      description: New lifts and modernisations, from the quote to the handover.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectUpdateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/advance/:
+    post:
+      operationId: projects_advance_create
+      description: Close the current stage and open the next.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/cancel/:
+    post:
+      operationId: projects_cancel_create
+      description: Stop the project; posted instalments are reversed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCancelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectCancelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectCancelRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/handover/:
+    post:
+      operationId: projects_handover_create
+      description: The lift is delivered and becomes an elevator in the building.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
+  /api/v1/projects/{id}/step/:
+    post:
+      operationId: projects_step_create
+      description: 'Plan a stage: its date, the person on it, a note.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this project.
+        required: true
+      tags:
+      - projects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StepWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StepWriteRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          description: ''
   /api/v1/provinces/:
     get:
       operationId: provinces_list
@@ -14674,6 +14980,40 @@ components:
           default: ''
       required:
       - pocket
+    HandoverRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        registration_number:
+          type: string
+          maxLength: 30
+        brand:
+          type: string
+          maxLength: 100
+        serial_number:
+          type: string
+          maxLength: 100
+        ce_certificate_number:
+          type: string
+          maxLength: 60
+        installation_date:
+          type: string
+          format: date
+          nullable: true
+        commissioning_date:
+          type: string
+          format: date
+          nullable: true
+        warranty_end_date:
+          type: string
+          format: date
+          nullable: true
+        next_inspection_date:
+          type: string
+          format: date
+          nullable: true
     ImportCellError:
       type: object
       properties:
@@ -14960,6 +15300,24 @@ components:
         * `blue` - Blue
         * `yellow` - Yellow
         * `red` - Red
+    InstalmentWriteRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        due_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - due_date
+      - label
     IntegratorEnum:
       enum:
       - none
@@ -16207,6 +16565,7 @@ components:
       - reversal
       - purchase
       - note
+      - project
       type: string
       description: |-
         * `invoice` - Invoice
@@ -16219,6 +16578,7 @@ components:
         * `reversal` - Reversal
         * `purchase` - Purchase
         * `note` - Cheque or note
+        * `project` - Project instalment
     Neighborhood:
       type: object
       properties:
@@ -18031,6 +18391,36 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedProjectList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedPurchaseList:
       type: object
       required:
@@ -19382,6 +19772,23 @@ components:
           type: string
           format: date
           nullable: true
+    PatchedProjectUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        planned_handover:
+          type: string
+          format: date
+          nullable: true
+        notes:
+          type: string
     PatchedRepairQuoteWriteRequest:
       type: object
       description: A draft's terms. One of `elevator` or `nonconformity` on create.
@@ -20667,6 +21074,275 @@ components:
       description: |-
         * `per_elevator` - Per elevator
         * `flat` - Flat
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        building:
+          type: string
+          format: uuid
+          readOnly: true
+        building_name:
+          type: string
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/ProjectKind'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/ProjectStage'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ProjectStatus'
+          readOnly: true
+        manager:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        manager_name:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        planned_handover:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        handed_over_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        elevator:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        elevator_name:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectStep'
+          readOnly: true
+        instalments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectInstalment'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - building
+      - building_name
+      - cancel_reason
+      - created_at
+      - currency
+      - customer
+      - customer_name
+      - elevator
+      - elevator_name
+      - handed_over_on
+      - id
+      - instalments
+      - kind
+      - manager
+      - manager_name
+      - notes
+      - planned_handover
+      - stage
+      - status
+      - steps
+      - title
+    ProjectCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - reason
+    ProjectInstalment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        posted_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+      required:
+      - amount
+      - due_date
+      - id
+      - label
+      - posted_on
+    ProjectKind:
+      enum:
+      - installation
+      - modernisation
+      type: string
+      description: |-
+        * `installation` - New installation
+        * `modernisation` - Modernisation
+    ProjectStage:
+      enum:
+      - quote
+      - contract
+      - design
+      - manufacture
+      - installation
+      - testing
+      - handover
+      type: string
+      description: |-
+        * `quote` - Quote
+        * `contract` - Contract
+        * `design` - Design and permit
+        * `manufacture` - Manufacture and order
+        * `installation` - Installation
+        * `testing` - Testing and CE
+        * `handover` - Handover
+    ProjectStatus:
+      enum:
+      - active
+      - handed_over
+      - cancelled
+      type: string
+      description: |-
+        * `active` - Active
+        * `handed_over` - Handed over
+        * `cancelled` - Cancelled
+    ProjectStep:
+      type: object
+      properties:
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/ProjectStage'
+          readOnly: true
+        planned_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        done_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        responsible:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        responsible_name:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+      required:
+      - done_on
+      - note
+      - planned_on
+      - responsible
+      - responsible_name
+      - stage
+    ProjectWriteRequest:
+      type: object
+      properties:
+        customer:
+          type: string
+          format: uuid
+        building:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/ProjectKind'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        manager:
+          type: string
+          format: uuid
+          nullable: true
+        currency:
+          type: string
+          minLength: 1
+          maxLength: 3
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        planned_handover:
+          type: string
+          format: date
+          nullable: true
+        elevator:
+          type: string
+          format: uuid
+          nullable: true
+        notes:
+          type: string
+        instalments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstalmentWriteRequest'
+      required:
+      - building
+      - customer
+      - kind
+      - title
     ProviderEnum:
       enum:
       - none
@@ -21928,6 +22604,23 @@ components:
           description: Each address the statement was sent to.
       required:
       - recipients
+    StepWriteRequest:
+      type: object
+      properties:
+        stage:
+          $ref: '#/components/schemas/ProjectStage'
+        planned_on:
+          type: string
+          format: date
+          nullable: true
+        responsible:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+      required:
+      - stage
     StockLevel:
       type: object
       properties:
@@ -22837,6 +23530,8 @@ components:
       - ASSISTANT_NOT_SET_UP
       - ASSISTANT_OFF
       - ASSISTANT_LIMIT_REACHED
+      - PROJECT_CLOSED
+      - PROJECT_STAGE_NOT_ALLOWED
       - PART_USE_CLOSED
       - ALREADY_REVERSED
       - LINK_ALREADY_REVOKED
@@ -22944,6 +23639,8 @@ components:
         * `ASSISTANT_NOT_SET_UP` - The assistant is not connected on this server
         * `ASSISTANT_OFF` - The assistant is turned off for this firm
         * `ASSISTANT_LIMIT_REACHED` - The firm has used this month's assistant questions
+        * `PROJECT_CLOSED` - This project is handed over or cancelled and can no longer change
+        * `PROJECT_STAGE_NOT_ALLOWED` - A project only moves forward, one stage at a time, and is handed over last
         * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job
         * `ALREADY_REVERSED` - This document has already been cancelled
         * `LINK_ALREADY_REVOKED` - This document link has already been revoked

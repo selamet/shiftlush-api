@@ -56,6 +56,7 @@ urlpatterns = [
                 path("", include("apps.notes.api.v1.urls")),
                 path("", include("apps.checkins.api.v1.urls")),
                 path("", include("apps.assistant.api.v1.urls")),
+                path("", include("apps.projects.api.v1.urls")),
                 path("", include("apps.audit.api.v1.urls")),
             ]
         ),
