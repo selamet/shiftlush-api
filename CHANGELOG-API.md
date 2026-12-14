@@ -685,6 +685,10 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **F8: finance reports** (#148): `GET /finance/day-end/`, `/finance/aging/`,
+  `/finance/staff-collections/` and `/finance/maintenance-matrix/`. Each
+  answers JSON, or a CSV file with `export=csv`.
+
 - **F4: stock and parts** (#144).
   - New `/stock/` endpoints: the part catalogue, the main store and one van
     per technician, levels, movements, transfers, adjustments, counts,
