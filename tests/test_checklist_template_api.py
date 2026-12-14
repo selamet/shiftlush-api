@@ -68,7 +68,14 @@ def test_template_lists_live_periods_and_items_in_order(form):
     assert body["name"] == "Form"
     assert [p["months"] for p in body["periods"]] == [1, 6, 12]
     assert [i["label"] for i in body["periods"][0]["items"]] == ["Item 1a", "Item 1b"]
-    assert set(body["periods"][0]["items"][0]) == {"id", "label", "order"}
+    assert set(body["periods"][0]["items"][0]) == {
+        "id",
+        "label",
+        "order",
+        "category",
+        "requires_note",
+        "drive_types",
+    }
     assert "suggested_period" not in body
 
 

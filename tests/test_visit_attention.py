@@ -28,6 +28,8 @@ def flagged_body(elevator: Any, contract: Any, owner: Any, flagged: int) -> dict
     payload = body(elevator, contract, owner)
     for answer in payload["items"][:flagged]:
         answer["result"] = ChecklistResult.ATTENTION_NEEDED
+        # F5: some default items ask why.
+        answer["note"] = "worn"
     return payload
 
 

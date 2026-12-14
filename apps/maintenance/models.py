@@ -337,6 +337,13 @@ class ChecklistTemplateItem(CompanyOwnedModel):
     label = models.CharField(max_length=200)
     order = models.PositiveIntegerField()
     archived_at = models.DateTimeField(null=True, blank=True)
+    # F5 (spec 2026-12-14-f5-configurable-checklists-design): the area of the
+    # lift the item is about (machine room, car, shaft, ...), which the form and
+    # the visit group by; whether an "attention needed" answer must say why;
+    # and the drive types it applies to, none meaning every lift.
+    category = models.CharField(max_length=60, blank=True)
+    requires_note = models.BooleanField(default=False)
+    drive_types = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = "checklist_template_item"

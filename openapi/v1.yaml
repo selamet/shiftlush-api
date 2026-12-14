@@ -12663,7 +12663,19 @@ components:
         * `cancelled` - Cancelled
     ItemCreateRequest:
       type: object
+      description: 'F5: the item''s area, whether a fault on it needs a note, and
+        its drive types.'
       properties:
+        category:
+          type: string
+          maxLength: 60
+        requires_note:
+          type: boolean
+        drive_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriveTypeEnum'
+          description: The drive types the item applies to; empty for every lift.
         period:
           type: string
           format: uuid
@@ -12687,9 +12699,17 @@ components:
           readOnly: true
         label:
           type: string
-          maxLength: 200
+          readOnly: true
         order:
           type: integer
+          readOnly: true
+        category:
+          type: string
+          readOnly: true
+        requires_note:
+          type: boolean
+          readOnly: true
+        drive_types:
           readOnly: true
         archived_at:
           type: string
@@ -12698,10 +12718,13 @@ components:
           nullable: true
       required:
       - archived_at
+      - category
+      - drive_types
       - id
       - label
       - order
       - period
+      - requires_note
     LabelRequestRequest:
       type: object
       description: |-
@@ -15486,7 +15509,19 @@ components:
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
     PatchedItemPatchRequest:
       type: object
+      description: 'F5: the item''s area, whether a fault on it needs a note, and
+        its drive types.'
       properties:
+        category:
+          type: string
+          maxLength: 60
+        requires_note:
+          type: boolean
+        drive_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriveTypeEnum'
+          description: The drive types the item applies to; empty for every lift.
         label:
           type: string
           minLength: 1
@@ -17886,10 +17921,21 @@ components:
         order:
           type: integer
           readOnly: true
+        category:
+          type: string
+          readOnly: true
+        requires_note:
+          type: boolean
+          readOnly: true
+        drive_types:
+          readOnly: true
       required:
+      - category
+      - drive_types
       - id
       - label
       - order
+      - requires_note
     TemplatePeriod:
       type: object
       properties:
@@ -18285,6 +18331,7 @@ components:
       - INSTALLATION_DATE_IN_FUTURE
       - PLANNED_DATE_OUTSIDE_PERIOD
       - PLANNED_DATE_IN_PAST
+      - CHECKLIST_NOTE_REQUIRED
       - CHECKLIST_INCOMPLETE
       - CHECKLIST_ITEM_NOT_IN_PERIOD
       - CHECKLIST_PERIOD_MONTHS_TAKEN
@@ -18379,6 +18426,7 @@ components:
         * `INSTALLATION_DATE_IN_FUTURE` - Installation date cannot be in the future
         * `PLANNED_DATE_OUTSIDE_PERIOD` - A planned visit's day must fall inside its month
         * `PLANNED_DATE_IN_PAST` - A visit cannot be planned for a past day
+        * `CHECKLIST_NOTE_REQUIRED` - An item marked attention needed says why, where the form asks for a note
         * `CHECKLIST_INCOMPLETE` - A completed visit answers every item its period listed when the form was loaded
         * `CHECKLIST_ITEM_NOT_IN_PERIOD` - The answered item is not on the form of the visit's period
         * `CHECKLIST_PERIOD_MONTHS_TAKEN` - The form already has a live period of that many months
