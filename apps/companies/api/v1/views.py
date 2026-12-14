@@ -52,10 +52,11 @@ class CompanySerializer(serializers.ModelSerializer[Company]):
             "logo",
             "logo_url",
             "monthly_reports_enabled",
+            "support_channel_url",
             "is_active",
             "created_at",
         ]
-        read_only_fields = ["id", "logo_url", "is_active", "created_at"]
+        read_only_fields = ["id", "logo_url", "support_channel_url", "is_active", "created_at"]
 
     def validate_tax_number(self, value: str) -> str:
         return validate_tax_number(value) if value else value

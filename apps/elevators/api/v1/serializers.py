@@ -318,3 +318,56 @@ class LabelRequestSerializer(serializers.Serializer[Any]):
         # one sitting.
         max_length=MAX_LABELS,
     )
+
+
+# Bulk add (F13) ----------------------------------------------------------------------
+
+BULK_SHARED_FIELDS = [
+    "category",
+    "drive_type",
+    "control_type",
+    "door_type",
+    "has_car_door",
+    "machine_room",
+    "capacity_kg",
+    "capacity_persons",
+    "stop_count",
+    "entrance_count",
+    "speed_mps",
+    "brand",
+    "model",
+    "manufacturer",
+    "installer",
+    "installation_date",
+    "maintenance_interval_days",
+    "notes",
+]
+
+
+class ElevatorBulkSharedSerializer(ElevatorWriteSerializer):
+    """What every lift of a bulk add shares. Checked per lift on save."""
+
+    class Meta(ElevatorWriteSerializer.Meta):
+        fields = BULK_SHARED_FIELDS
+        extra_kwargs: dict[str, Any] = {}
+
+
+class ElevatorBulkCreateSerializer(serializers.Serializer[Any]):
+    building = serializers.UUIDField()
+    count = serializers.IntegerField(min_value=1, max_value=50)
+    name_pattern = serializers.CharField(
+        max_length=80,
+        help_text='The name of each lift, "{n}" replaced by its number: "A Blok {n}".',
+    )
+    start = serializers.IntegerField(min_value=0, max_value=9999, default=1)
+    shared = ElevatorBulkSharedSerializer(required=False)
+
+    def validate_name_pattern(self, value: str) -> str:
+        if "{n}" not in value:
+            raise serializers.ValidationError('Write "{n}" where the number goes.')
+        return value
+
+
+class ElevatorBulkResultSerializer(serializers.Serializer[Any]):
+    created = serializers.IntegerField()
+    ids = serializers.ListField(child=serializers.UUIDField())

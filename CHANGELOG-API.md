@@ -685,6 +685,15 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **Spreadsheet import (F13).** `GET /imports/template/?kind=` returns an Excel
+  template for customers, contacts, buildings, elevators, contracts or
+  openings. `POST /imports/` (multipart `kind`, `file`, `commit`) checks every
+  row and, with `commit`, writes them all or none. The answer lists each row's
+  values and errors by column; `problem` says why a file could not be read.
+- **Bulk lift add (F13).** `POST /elevators/bulk/` adds 1–50 lifts to a
+  building with a `{n}` name pattern and shared fields.
+- **Support channel (F13).** `Company.support_channel_url`, read-only.
+
 - **F8: finance reports** (#148): `GET /finance/day-end/`, `/finance/aging/`,
   `/finance/staff-collections/` and `/finance/maintenance-matrix/`. Each
   answers JSON, or a CSV file with `export=csv`.

@@ -33,6 +33,7 @@ dependencies = [
     "whitenoise>=6.8",
     "sentry-sdk[django]>=2.20",
     "django-tasks-db>=0.13",
+    "openpyxl>=3.1",
 ]
 
 [dependency-groups]
@@ -50,6 +51,7 @@ dev = [
     "django-stubs[compatible-mypy]>=5.2",
     "djangorestframework-stubs>=3.16",
     "django-zen-queries>=2.1",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 # WeasyPrint needs cairo and pango system libraries. It is only used to render
 # the QR label PDF, so it is kept out of the default install: a developer who

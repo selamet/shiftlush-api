@@ -70,6 +70,9 @@ class Company(SoftDeleteModel):
     # Off until the owner turns it on: reports are generated and stored either
     # way, and this is the one switch that lets an e-mail leave.
     monthly_reports_enabled = models.BooleanField(default=False)
+    # F13: the firm's support channel (a WhatsApp group, say) that we open for
+    # it at onboarding. Set by us in the admin; the firm sees it in settings.
+    support_channel_url = models.URLField(max_length=300, blank=True, db_default="")
 
     class Meta:
         db_table = "company"
