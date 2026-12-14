@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('companies', '0007_field_collection'),
+        ("companies", "0007_field_collection"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='company',
-            name='support_channel_url',
-            field=models.URLField(blank=True, db_default='', max_length=300),
+            model_name="company",
+            name="support_channel_url",
+            field=models.URLField(blank=True, db_default="", max_length=300),
         ),
     ]
