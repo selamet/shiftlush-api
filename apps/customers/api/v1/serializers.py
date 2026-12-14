@@ -65,6 +65,7 @@ class CustomerContactReadSerializer(serializers.ModelSerializer[CustomerContact]
             "email",
             "is_primary",
             "receives_monthly_report",
+            "commercial_sms_consent",
             "notes",
             "created_at",
             "updated_at",
@@ -87,6 +88,7 @@ class CustomerContactWriteSerializer(StrictMixin, serializers.ModelSerializer[Cu
             "email",
             "is_primary",
             "receives_monthly_report",
+            "commercial_sms_consent",
             "notes",
         ]
 
@@ -144,6 +146,7 @@ class CustomerContactNestedWriteSerializer(CustomerContactWriteSerializer):
             "email",
             "is_primary",
             "receives_monthly_report",
+            "commercial_sms_consent",
             "notes",
         ]
 

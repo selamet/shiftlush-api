@@ -91,6 +91,12 @@ def _facts(fault: Fault) -> dict[str, Any]:
     }
 
 
+def _sms(fault: Fault, event: str, *, by: Any) -> None:
+    from apps.messaging.services import announce_fault
+
+    announce_fault(fault, event, by=by)
+
+
 def _announce_report(fault: Fault) -> None:
     """`fault_reported`, or `fault_emergency` for a trapped passenger.
 
@@ -117,6 +123,8 @@ def _announce_report(fault: Fault) -> None:
         },
         dedupe_key=f"{kind}:{fault.pk}",
     )
+    # F7: an SMS to whoever reported it, if the firm turned this on.
+    _sms(fault, "fault_received", by=None)
 
 
 #: How long an emergency may wait for somebody to be sent before the office is
@@ -176,6 +184,8 @@ def _announce_assignment(fault: Fault) -> None:
         # Per assignment: a reassignment back to the same person is new news.
         dedupe_key=f"fault_assigned:{fault.pk}:{fault.assigned_at.isoformat()}",
     )
+    # F7: an SMS to whoever reported it, if the firm turned this on.
+    _sms(fault, "fault_assigned", by=fault.updated_by)
 
 
 def _announce_resolution(fault: Fault) -> None:
@@ -191,6 +201,8 @@ def _announce_resolution(fault: Fault) -> None:
         },
         dedupe_key=f"fault_resolved:{fault.pk}",
     )
+    # F7: an SMS to whoever reported it, if the firm turned this on.
+    _sms(fault, "fault_resolved", by=fault.updated_by)
 
 
 # Creating ---------------------------------------------------------------------

@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "apps.sharing",
     "apps.stock",
     "apps.notifications",
+    "apps.messaging",
     "apps.onboarding",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
@@ -363,6 +364,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # the frontend's public address is part of the mail configuration rather than a
 # CORS detail.
 FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173").rstrip("/")
+
+# F7: "fake" swaps every firm's SMS provider for an in-memory outbox
+# (apps.messaging.providers.outbox). Never set in production.
+SMS_PROVIDER_OVERRIDE = env("SMS_PROVIDER_OVERRIDE", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="ShiftLush <noreply@shiftlush.local>")
 
 # --------------------------------------------------------------------------
@@ -523,6 +528,8 @@ SPECTACULAR_SETTINGS = {
         "NonConformityStatus": "apps.inspections.models.NonConformityStatus.choices",
         "InspectionDueType": "apps.inspections.api.v1.serializers.DueType.choices",
         "PortalAccountStatus": "apps.portal.models.PortalAccountStatus.choices",
+        "SmsEvent": "apps.messaging.models.SmsEvent.choices",
+        "AutomaticSmsEvent": "apps.messaging.api.v1.serializers.AUTOMATIC",
         "InvoiceStatus": "apps.billing.models.InvoiceStatus.choices",
         "InvoiceLineKind": "apps.billing.models.InvoiceLineKind.choices",
         "NotificationKind": "apps.notifications.models.NotificationKind.choices",
