@@ -685,6 +685,10 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **F8: finance reports** (#148): `GET /finance/day-end/`, `/finance/aging/`,
+  `/finance/staff-collections/` and `/finance/maintenance-matrix/`. Each
+  answers JSON, or a CSV file with `export=csv`.
+
 - **F5: configurable checklists** (#145).
   - Template items gain `category`, `requires_note` and `drive_types` (empty
     for every lift), returned by the template and editable through the item

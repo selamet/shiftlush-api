@@ -5021,6 +5021,179 @@ paths:
               schema:
                 $ref: '#/components/schemas/Pocket'
           description: ''
+  /api/v1/ledger/finance/aging/:
+    get:
+      operationId: ledger_finance_aging_retrieve
+      description: 'What each customer owes, by how long: 0-30, 31-60, 61-90 and 90+
+        days.'
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+        description: Today when omitted.
+      - in: query
+        name: export
+        schema:
+          enum:
+          - json
+          - csv
+          type: string
+          default: json
+          minLength: 1
+        description: |-
+          `csv` for the export.
+
+          * `json` - json
+          * `csv` - csv
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgingRow'
+            text/csv:
+              schema:
+                type: string
+          description: ''
+  /api/v1/ledger/finance/day-end/:
+    get:
+      operationId: ledger_finance_day_end_retrieve
+      description: Money in and out on one day, by cash account and by who recorded
+        it.
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+        description: Today when omitted.
+      - in: query
+        name: export
+        schema:
+          enum:
+          - json
+          - csv
+          type: string
+          default: json
+          minLength: 1
+        description: |-
+          `csv` for the export.
+
+          * `json` - json
+          * `csv` - csv
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DayEnd'
+            text/csv:
+              schema:
+                type: string
+          description: ''
+  /api/v1/ledger/finance/maintenance-matrix/:
+    get:
+      operationId: ledger_finance_maintenance_matrix_retrieve
+      description: 'Lifts by month: done, missed, planned or cancelled.'
+      parameters:
+      - in: query
+        name: export
+        schema:
+          enum:
+          - json
+          - csv
+          type: string
+          default: json
+          minLength: 1
+        description: |-
+          `csv` for the export.
+
+          * `json` - json
+          * `csv` - csv
+      - in: query
+        name: year
+        schema:
+          type: integer
+          maximum: 2100
+          minimum: 2000
+        description: This year when omitted.
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MatrixRow'
+            text/csv:
+              schema:
+                type: string
+          description: ''
+  /api/v1/ledger/finance/staff-collections/:
+    get:
+      operationId: ledger_finance_staff_collections_retrieve
+      description: What each technician collected and handed over, and holds now.
+      parameters:
+      - in: query
+        name: end
+        schema:
+          type: string
+          format: date
+        description: Today when omitted.
+      - in: query
+        name: export
+        schema:
+          enum:
+          - json
+          - csv
+          type: string
+          default: json
+          minLength: 1
+        description: |-
+          `csv` for the export.
+
+          * `json` - json
+          * `csv` - csv
+      - in: query
+        name: start
+        schema:
+          type: string
+          format: date
+        description: The first of this month when omitted.
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffRow'
+            text/csv:
+              schema:
+                type: string
+          description: ''
   /api/v1/ledger/finance/summary/:
     get:
       operationId: ledger_finance_summary_retrieve
@@ -8563,6 +8736,52 @@ components:
           nullable: true
       required:
       - elevator_ids
+    AgingBuckets:
+      type: object
+      properties:
+        days_0_30:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        days_31_60:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        days_61_90:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        days_90_plus:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - days_0_30
+      - days_31_60
+      - days_61_90
+      - days_90_plus
+    AgingRow:
+      type: object
+      properties:
+        account:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          type: string
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        buckets:
+          $ref: '#/components/schemas/AgingBuckets'
+      required:
+      - account
+      - balance
+      - buckets
+      - currency
+      - name
     ApplyRequest:
       type: object
       properties:
@@ -10672,6 +10891,42 @@ components:
       required:
       - legal_name
       - type
+    DayEnd:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        currency:
+          type: string
+        cash_accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowLine'
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/FlowLine'
+        money_in:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        money_out:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - cash_accounts
+      - currency
+      - date
+      - money_in
+      - money_out
+      - net
+      - users
     DecisionRequest:
       type: object
       description: The office recording the customer's answer, from a signed PDF.
@@ -12003,6 +12258,33 @@ components:
       - date_from
       - date_to
       - period
+    FlowLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        money_in:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        money_out:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        net:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - id
+      - money_in
+      - money_out
+      - name
+      - net
     FormAnswerRequest:
       type: object
       description: 'One answer on a visit: to an item of the firm''s form, or a legacy
@@ -13366,6 +13648,39 @@ components:
       - direction
       - id
       - reason
+    MatrixRow:
+      type: object
+      properties:
+        elevator:
+          type: string
+          format: uuid
+        elevator_name:
+          type: string
+        building_name:
+          type: string
+        customer_name:
+          type: string
+        months:
+          type: object
+          additionalProperties:
+            enum:
+            - done
+            - missed
+            - planned
+            - cancelled
+            type: string
+            description: |-
+              * `done` - done
+              * `missed` - missed
+              * `planned` - planned
+              * `cancelled` - cancelled
+          description: By "YYYY-MM"; a month with no plan is absent.
+      required:
+      - building_name
+      - customer_name
+      - elevator
+      - elevator_name
+      - months
     MimeTypeEnum:
       enum:
       - application/pdf
@@ -17703,6 +18018,36 @@ components:
         * `caretaker` - Caretaker
         * `staff` - Building staff
         * `other` - Other
+    StaffRow:
+      type: object
+      properties:
+        user:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        currency:
+          type: string
+        collected:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        handed_over:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        in_pocket:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+      required:
+      - collected
+      - currency
+      - handed_over
+      - in_pocket
+      - name
+      - user
     Statement:
       type: object
       properties:

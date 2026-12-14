@@ -29,7 +29,17 @@ from rest_framework.viewsets import GenericViewSet
 from apps.billing.documents import PdfRenderingUnavailable
 from apps.billing.models import InvoiceDraft, InvoiceStatus
 from apps.customers.models import Customer
-from apps.ledger import field, finance, services, statement
+from apps.ledger import field, finance, reports, services, statement
+from apps.ledger.api.v1.report_serializers import (
+    AgingQuerySerializer,
+    AgingRowSerializer,
+    DayEndQuerySerializer,
+    DayEndSerializer,
+    MatrixQuerySerializer,
+    MatrixRowSerializer,
+    PeriodQuerySerializer,
+    StaffRowSerializer,
+)
 from apps.ledger.api.v1.serializers import (
     AccountCreateSerializer,
     AccountDetailSerializer,
@@ -824,6 +834,8 @@ class FinanceViewSet(GenericViewSet[Account]):
     """The section's home: receivables, payables, and the money in the firm."""
 
     resource = "ledger"
+    # F8: who reads the plan reads the maintenance matrix.
+    resource_by_action = {"maintenance_matrix": "planned_visit"}
     permission_classes = [RolePermission]
     queryset = Account.objects.none()
     serializer_class = FinanceSummarySerializer
@@ -838,6 +850,84 @@ class FinanceViewSet(GenericViewSet[Account]):
         query.is_valid(raise_exception=True)
         result = finance.summary(query.validated_data["period"], local_today())
         return Response(FinanceSummarySerializer(result).data)
+
+    # F8: reports. Each answers JSON, or with `export=csv` the CSV file.
+
+    @extend_schema(
+        parameters=[DayEndQuerySerializer],
+        responses={200: DayEndSerializer(many=True), (200, "text/csv"): OpenApiTypes.STR},
+    )
+    @action(detail=False, methods=["get"], url_path="day-end")
+    def day_end(self, request: Request) -> Response | HttpResponse:
+        """Money in and out on one day, by cash account and by who recorded it."""
+        query = _query(DayEndQuerySerializer, request)
+        day = query.get("date") or local_today()
+        blocks = reports.day_end(day)
+        if query["export"] == "csv":
+            return _csv_file(reports.day_end_csv(blocks), f"gun-sonu-{day:%Y-%m-%d}.csv")
+        return Response(DayEndSerializer(blocks, many=True).data)
+
+    @extend_schema(
+        parameters=[AgingQuerySerializer],
+        responses={200: AgingRowSerializer(many=True), (200, "text/csv"): OpenApiTypes.STR},
+    )
+    @action(detail=False, methods=["get"])
+    def aging(self, request: Request) -> Response | HttpResponse:
+        """What each customer owes, by how long: 0-30, 31-60, 61-90 and 90+ days."""
+        query = _query(AgingQuerySerializer, request)
+        as_of = query.get("as_of") or local_today()
+        rows = reports.aging(as_of)
+        if query["export"] == "csv":
+            return _csv_file(reports.aging_csv(rows), f"borc-yaslandirma-{as_of:%Y-%m-%d}.csv")
+        return Response(AgingRowSerializer(rows, many=True).data)
+
+    @extend_schema(
+        parameters=[PeriodQuerySerializer],
+        responses={200: StaffRowSerializer(many=True), (200, "text/csv"): OpenApiTypes.STR},
+    )
+    @action(detail=False, methods=["get"], url_path="staff-collections")
+    def staff_collections(self, request: Request) -> Response | HttpResponse:
+        """What each technician collected and handed over, and holds now."""
+        query = _query(PeriodQuerySerializer, request)
+        today = local_today()
+        start, end = query.get("start") or today.replace(day=1), query.get("end") or today
+        rows = reports.staff_collections(start, end)
+        if query["export"] == "csv":
+            return _csv_file(reports.staff_csv(rows), f"personel-tahsilat-{start}-{end}.csv")
+        return Response(StaffRowSerializer(rows, many=True).data)
+
+    @extend_schema(
+        parameters=[MatrixQuerySerializer],
+        responses={200: MatrixRowSerializer(many=True), (200, "text/csv"): OpenApiTypes.STR},
+    )
+    @action(detail=False, methods=["get"], url_path="maintenance-matrix")
+    def maintenance_matrix(self, request: Request) -> Response | HttpResponse:
+        """Lifts by month: done, missed, planned or cancelled."""
+        query = _query(MatrixQuerySerializer, request)
+        today = local_today()
+        year = query.get("year") or today.year
+        user = authenticated_user(request)
+        customers = (
+            list(user.customer_assignments.values_list("customer_id", flat=True))
+            if user.is_scoped
+            else None
+        )
+        rows = reports.maintenance_matrix(year, today, customers)
+        if query["export"] == "csv":
+            return _csv_file(reports.matrix_csv(year, rows), f"bakim-matrisi-{year}.csv")
+        return Response(MatrixRowSerializer(rows, many=True).data)
+
+
+def _query(serializer: type[Any], request: Request) -> dict[str, Any]:
+    form = serializer(data=request.query_params)
+    form.is_valid(raise_exception=True)
+    return dict(form.validated_data)
+
+
+def _csv_file(text: str, filename: str) -> HttpResponse:
+    response = HttpResponse(text.encode("utf-8"), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 # Field collections (F1) -------------------------------------------------------------
