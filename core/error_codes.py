@@ -320,6 +320,10 @@ class ErrorCode(models.TextChoices):
         "EINVOICE_NOT_CANCELLABLE",
         "This e-invoice can no longer be cancelled from here",
     )
+    CHECK_IN_EXISTS = (
+        "CHECK_IN_EXISTS",
+        "This visit or fault already has a location check-in",
+    )
     PART_USE_CLOSED = (
         "PART_USE_CLOSED",
         "Parts can no longer be added to or taken off this job",

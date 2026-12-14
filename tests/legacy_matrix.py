@@ -196,6 +196,11 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
         WRITE: {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
     },
+    # F10: location check-ins, by the field, read by the office.
+    "checkins": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+        WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+    },
     # F3: public document links, made and revoked by the field and the office.
     "document_link": {
         READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},

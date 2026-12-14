@@ -97,6 +97,7 @@ def get_schedules() -> list[DailySchedule]:
     # import time, and attachments' tasks pull in its services and models.
     from apps.attachments.tasks import purge_attachments
     from apps.billing.tasks import draft_invoices
+    from apps.checkins.tasks import forget_check_in_positions
     from apps.contracts.tasks import contract_expiry, contract_renewal_notice
     from apps.einvoice.tasks import refresh_e_invoices
     from apps.faults.tasks import purge_public_reporter_data
@@ -132,6 +133,7 @@ def get_schedules() -> list[DailySchedule]:
         DailySchedule("maintenance_overdue", maintenance_overdue, time(7, 0)),
         DailySchedule("note_due_notice", note_due_notice, time(6, 45)),
         DailySchedule("refresh_e_invoices", refresh_e_invoices, time(7, 30)),
+        DailySchedule("forget_check_in_positions", forget_check_in_positions, time(3, 40)),
         # After the night's work, so the month's visits are all recorded, and
         # before the office opens.
         DailySchedule("monthly_customer_reports", monthly_customer_reports, time(8, 0)),

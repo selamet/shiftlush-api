@@ -524,6 +524,20 @@ def _build_firm(letter: str, seed: int) -> Firm:
             provider_ref=f"ref-{letter}",
             sent_at=tz.now(),
         )
+        # F10: a check-in on the visit, as a bare row.
+        from apps.checkins.models import CheckIn
+
+        check_in = CheckIn.objects.create(
+            company=company,
+            user=owner,
+            elevator=visit.elevator,
+            visit=visit,
+            latitude=Decimal("41.000000"),
+            longitude=Decimal("29.000000"),
+            accuracy_m=10,
+            verdict="unknown",
+            recorded_at=tz.now(),
+        )
 
     return Firm(
         company=company,
@@ -564,6 +578,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "part-usage": usage,
             "note": cheque,
             "e-invoice": einvoice,
+            "check-in": check_in,
         },
     )
 
@@ -1244,6 +1259,8 @@ class TestEveryModelIsScoped:
             "notes.NoteEvent",
             # F9: over HTTP in the sweep above, and in tests/test_einvoice.py.
             "einvoice.EInvoice",
+            # F10: over HTTP in the sweep above, and in tests/test_checkins.py.
+            "checkins.CheckIn",
             "einvoice.EInvoiceSettings",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
