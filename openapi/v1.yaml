@@ -2554,6 +2554,241 @@ paths:
               schema:
                 $ref: '#/components/schemas/DocumentLinkRead'
           description: ''
+  /api/v1/e-invoice/settings/:
+    get:
+      operationId: e_invoice_settings_retrieve
+      tags:
+      - e-invoice
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EInvoiceSettings'
+          description: ''
+    patch:
+      operationId: e_invoice_settings_partial_update
+      tags:
+      - e-invoice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEInvoiceSettingsWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEInvoiceSettingsWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEInvoiceSettingsWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EInvoiceSettings'
+          description: ''
+  /api/v1/e-invoices/:
+    get:
+      operationId: e_invoices_list
+      description: Invoices sent as e-Fatura or e-Arsiv, newest first.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - e_arsiv
+          - e_fatura
+        description: |-
+          * `e_fatura` - e-Fatura
+          * `e_arsiv` - e-Arsiv
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - cancelled
+          - rejected
+          - sent
+        description: |-
+          * `sent` - Sent
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+      tags:
+      - e-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEInvoiceList'
+          description: ''
+    post:
+      operationId: e_invoices_create
+      description: Send a draft through the integrator; it is issued with the number
+        given.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A send retried with the same key is not sent twice.
+        required: true
+      tags:
+      - e-invoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EInvoiceSendRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EInvoiceSendRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EInvoiceSendRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EInvoice'
+          description: ''
+  /api/v1/e-invoices/{id}/:
+    get:
+      operationId: e_invoices_retrieve
+      description: Invoices sent as e-Fatura or e-Arsiv, newest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this e invoice.
+        required: true
+      tags:
+      - e-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EInvoice'
+          description: ''
+  /api/v1/e-invoices/{id}/cancel/:
+    post:
+      operationId: e_invoices_cancel_create
+      description: Cancel an e-Arsiv within the window, and the invoice with it.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this e invoice.
+        required: true
+      tags:
+      - e-invoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EInvoiceCancelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EInvoiceCancelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EInvoiceCancelRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EInvoice'
+          description: ''
+  /api/v1/e-invoices/{id}/pdf/:
+    get:
+      operationId: e_invoices_pdf_retrieve
+      description: Invoices sent as e-Fatura or e-Arsiv, newest first.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this e invoice.
+        required: true
+      tags:
+      - e-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/e-invoices/{id}/refresh/:
+    post:
+      operationId: e_invoices_refresh_create
+      description: Ask the integrator for the latest status.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this e invoice.
+        required: true
+      tags:
+      - e-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EInvoice'
+          description: ''
   /api/v1/elevators/:
     get:
       operationId: elevators_list
@@ -7821,6 +8056,90 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalTokenResponse'
           description: ''
+  /api/v1/portal/e-invoices/:
+    get:
+      operationId: portal_e_invoices_list
+      description: The customer's own e-invoices, newest first; cancelled ones are
+        not shown.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPortalEInvoiceList'
+          description: ''
+  /api/v1/portal/e-invoices/{id}/:
+    get:
+      operationId: portal_e_invoices_retrieve
+      description: The customer's own e-invoices, newest first; cancelled ones are
+        not shown.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this e invoice.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortalEInvoice'
+          description: ''
+  /api/v1/portal/e-invoices/{id}/pdf/:
+    get:
+      operationId: portal_e_invoices_pdf_retrieve
+      description: The customer's own e-invoices, newest first; cancelled ones are
+        not shown.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this e invoice.
+        required: true
+      tags:
+      - portal
+      security:
+      - portalJwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/portal/elevators/:
     get:
       operationId: portal_elevators_list
@@ -12445,6 +12764,129 @@ components:
       - open_nonconformities
       - sealed_if_missed
       - type
+    EInvoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        draft:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/EInvoiceKind'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/EInvoiceStatus'
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        ettn:
+          type: string
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        invoice_date:
+          type: string
+          format: date
+          readOnly: true
+        sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+      required:
+      - currency
+      - customer_name
+      - draft
+      - ettn
+      - id
+      - invoice_date
+      - kind
+      - message
+      - number
+      - sent_at
+      - status
+      - total
+    EInvoiceCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - reason
+    EInvoiceKind:
+      enum:
+      - e_fatura
+      - e_arsiv
+      type: string
+      description: |-
+        * `e_fatura` - e-Fatura
+        * `e_arsiv` - e-Arsiv
+    EInvoiceSendRequest:
+      type: object
+      properties:
+        draft:
+          type: string
+          format: uuid
+          description: The draft to send and issue.
+      required:
+      - draft
+    EInvoiceSettings:
+      type: object
+      properties:
+        integrator:
+          allOf:
+          - $ref: '#/components/schemas/IntegratorEnum'
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+        sender_alias:
+          type: string
+          readOnly: true
+        has_password:
+          type: boolean
+          readOnly: true
+        connected:
+          type: boolean
+          readOnly: true
+      required:
+      - connected
+      - has_password
+      - integrator
+      - sender_alias
+      - username
+    EInvoiceStatus:
+      enum:
+      - sent
+      - accepted
+      - rejected
+      - cancelled
+      type: string
+      description: |-
+        * `sent` - Sent
+        * `accepted` - Accepted
+        * `rejected` - Rejected
+        * `cancelled` - Cancelled
     ElevatorBulkCreateRequest:
       type: object
       properties:
@@ -14143,6 +14585,11 @@ components:
         * `blue` - Blue
         * `yellow` - Yellow
         * `red` - Red
+    IntegratorEnum:
+      enum:
+      - none
+      type: string
+      description: '* `none` - None'
     Invitation:
       type: object
       properties:
@@ -16429,6 +16876,36 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedEInvoiceList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EInvoice'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedElevatorListList:
       type: object
       required:
@@ -16919,6 +17396,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PortalAccount'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedPortalEInvoiceList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortalEInvoice'
         pagination:
           type: object
           required:
@@ -18015,6 +18522,21 @@ components:
           type: string
         is_active:
           type: boolean
+    PatchedEInvoiceSettingsWriteRequest:
+      type: object
+      properties:
+        integrator:
+          $ref: '#/components/schemas/IntegratorEnum'
+        username:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 255
+        sender_alias:
+          type: string
+          maxLength: 120
     PatchedElevatorWriteRequest:
       type: object
       properties:
@@ -19007,6 +19529,54 @@ components:
           type: string
           default: ''
           maxLength: 2000
+    PortalEInvoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/EInvoiceKind'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/EInvoiceStatus'
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        invoice_date:
+          type: string
+          format: date
+          readOnly: true
+        period_start:
+          type: string
+          format: date
+          readOnly: true
+        period_end:
+          type: string
+          format: date
+          readOnly: true
+      required:
+      - currency
+      - id
+      - invoice_date
+      - kind
+      - number
+      - period_end
+      - period_start
+      - status
+      - total
     PortalElevator:
       type: object
       description: |-
@@ -21792,6 +22362,9 @@ components:
       - SMS_NOT_SET_UP
       - SMS_OPT_OUT_MISSING
       - NOTE_MOVE_NOT_ALLOWED
+      - EINVOICE_NOT_SET_UP
+      - EINVOICE_REFUSED
+      - EINVOICE_NOT_CANCELLABLE
       - PART_USE_CLOSED
       - ALREADY_REVERSED
       - LINK_ALREADY_REVOKED
@@ -21892,6 +22465,9 @@ components:
         * `SMS_NOT_SET_UP` - No SMS provider is set up for this firm
         * `SMS_OPT_OUT_MISSING` - A commercial SMS needs the firm's opt-out line in its settings
         * `NOTE_MOVE_NOT_ALLOWED` - The cheque or note cannot move to that status from where it is
+        * `EINVOICE_NOT_SET_UP` - No e-invoice integrator is connected for this firm
+        * `EINVOICE_REFUSED` - The e-invoice integrator refused the request or could not be reached
+        * `EINVOICE_NOT_CANCELLABLE` - This e-invoice can no longer be cancelled from here
         * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job
         * `ALREADY_REVERSED` - This document has already been cancelled
         * `LINK_ALREADY_REVOKED` - This document link has already been revoked
