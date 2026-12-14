@@ -685,6 +685,16 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **F5: configurable checklists** (#145).
+  - Template items gain `category`, `requires_note` and `drive_types` (empty
+    for every lift), returned by the template and editable through the item
+    create and PATCH endpoints (PATCH no longer requires `label`).
+  - A completed visit answers only the items for its drive type; an
+    "attention needed" answer on a `requires_note` item needs a note
+    (`400 CHECKLIST_NOTE_REQUIRED`).
+  - A visit answer's `section` is the item's category where it has one.
+  - The default form's items carry areas and rules; existing firms' default
+    items get them once (migration 0011).
 - **F2: thermal printing** (#142).
   - `POST /print/qr/ {text}` returns `{svg}`: a QR code for the printable slip
     on phones without Web Bluetooth. Signed-in users only.

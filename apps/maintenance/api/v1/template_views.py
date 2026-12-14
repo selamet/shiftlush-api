@@ -16,7 +16,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.elevators.models import Elevator
+from apps.elevators.models import DriveType, Elevator
 from apps.maintenance import template_services
 from apps.maintenance.models import ChecklistPeriod, ChecklistTemplateItem
 from apps.maintenance.templates import live_periods, seed_default_template, suggest_period
@@ -25,10 +25,19 @@ from core.requests import authenticated_company_id
 from core.scheduling import local_today
 
 
+def _drive_types_field() -> serializers.ListField:
+    """F5: typed in the contract as a list of drive types, not as free JSON."""
+    return serializers.ListField(
+        child=serializers.ChoiceField(choices=DriveType.choices), read_only=True
+    )
+
+
 class TemplateItemSerializer(serializers.ModelSerializer[ChecklistTemplateItem]):
+    drive_types = _drive_types_field()
+
     class Meta:
         model = ChecklistTemplateItem
-        fields = ["id", "label", "order"]
+        fields = ["id", "label", "order", "category", "requires_note", "drive_types"]
         read_only_fields = fields
 
 
@@ -140,19 +149,45 @@ class PeriodPatchSerializer(serializers.Serializer[Any]):
 
 
 class ItemEditSerializer(serializers.ModelSerializer[ChecklistTemplateItem]):
+    drive_types = _drive_types_field()
+
     class Meta:
         model = ChecklistTemplateItem
-        fields = ["id", "period", "label", "order", "archived_at"]
-        read_only_fields = ["id", "period", "order", "archived_at"]
+        fields = [
+            "id",
+            "period",
+            "label",
+            "order",
+            "category",
+            "requires_note",
+            "drive_types",
+            "archived_at",
+        ]
+        read_only_fields = fields
 
 
-class ItemCreateSerializer(serializers.Serializer[Any]):
+class _ItemRules(serializers.Serializer[Any]):
+    """F5: the item's area, whether a fault on it needs a note, and its drive types."""
+
+    category = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    requires_note = serializers.BooleanField(required=False)
+    drive_types = serializers.ListField(
+        child=serializers.ChoiceField(choices=DriveType.choices),
+        required=False,
+        help_text="The drive types the item applies to; empty for every lift.",
+    )
+
+    def validate_drive_types(self, value: list[str]) -> list[str]:
+        return sorted(set(value))
+
+
+class ItemCreateSerializer(_ItemRules):
     period = serializers.UUIDField()
     label = serializers.CharField(max_length=200)  # type: ignore[assignment]
 
 
-class ItemPatchSerializer(serializers.Serializer[Any]):
-    label = serializers.CharField(max_length=200)  # type: ignore[assignment]
+class ItemPatchSerializer(_ItemRules):
+    label = serializers.CharField(max_length=200, required=False)  # type: ignore[assignment]
 
 
 class ReorderSerializer(serializers.Serializer[Any]):
@@ -238,8 +273,9 @@ class ItemCollectionView(_EditView):
     def post(self, request: Request) -> Response:
         payload = ItemCreateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        period = _period(payload.validated_data["period"], live=True)
-        item = template_services.add_item(period=period, label=payload.validated_data["label"])
+        data = dict(payload.validated_data)
+        period = _period(data.pop("period"), live=True)
+        item = template_services.add_item(period=period, **data)
         return Response(ItemEditSerializer(item).data, status=status.HTTP_201_CREATED)
 
 
@@ -252,7 +288,7 @@ class ItemDetailView(_EditView):
     def patch(self, request: Request, pk: UUID) -> Response:
         payload = ItemPatchSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        item = template_services.rename_item(_item(pk), label=payload.validated_data["label"])
+        item = template_services.edit_item(_item(pk), **payload.validated_data)
         return Response(ItemEditSerializer(item).data)
 
 

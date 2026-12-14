@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 
 from apps.elevators.models import Elevator
+from apps.maintenance.data.default_rules import RULES
 from apps.maintenance.data.default_template import DEFAULT_PERIODS, DEFAULT_TEMPLATE_NAME
 from apps.maintenance.models import (
     ChecklistPeriod,
@@ -42,6 +44,15 @@ def cumulative_items(period: ChecklistPeriod) -> QuerySet[ChecklistTemplateItem]
     )
 
 
+def _rules_for(label: str) -> dict[str, Any]:
+    """F5: the default item's area and rules; none for a label not in the table."""
+    rule = RULES.get(label)
+    if rule is None:
+        return {}
+    category, requires_note, drive_types = rule
+    return {"category": category, "requires_note": requires_note, "drive_types": list(drive_types)}
+
+
 def seed_default_template(company_id: UUID) -> ChecklistTemplate:
     """Give a firm the default maintenance form, once.
 
@@ -66,7 +77,11 @@ def seed_default_template(company_id: UUID) -> ChecklistTemplate:
                 )
                 ChecklistTemplateItem.unscoped.bulk_create(
                     ChecklistTemplateItem(
-                        company_id=company_id, period=period, label=label, order=position
+                        company_id=company_id,
+                        period=period,
+                        label=label,
+                        order=position,
+                        **_rules_for(label),
                     )
                     for position, label in enumerate(labels, start=1)
                 )
