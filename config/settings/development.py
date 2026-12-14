@@ -14,3 +14,6 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 # Tasks run inline when they are enqueued, so working locally needs no worker
 # running. `manage.py run_scheduler --once` runs whatever is due.
 TASKS = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
+
+# F7: SMS go to an in-memory outbox, never to a provider.
+SMS_PROVIDER_OVERRIDE = "fake"

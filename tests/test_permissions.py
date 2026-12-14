@@ -128,6 +128,9 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
         Role.ACCOUNTANT,
     },
     ("part_usage", WRITE): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+    # F7: SMS.
+    ("messaging", READ): {Role.OWNER, Role.ADMIN, Role.OPERATIONS},
+    ("messaging", WRITE): {Role.OWNER, Role.ADMIN},
 }
 
 

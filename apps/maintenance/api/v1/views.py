@@ -149,6 +149,10 @@ class MaintenanceVisitViewSet(TenantViewSet[MaintenanceVisit]):
         services.announce_attention(
             serializer.instance, recorded_by=authenticated_user(self.request)
         )
+        # F7: the form link by SMS to the customer, if the firm turned it on.
+        from apps.messaging.services import announce_visit_done
+
+        announce_visit_done(serializer.instance, by=authenticated_user(self.request))
 
     def perform_update(self, serializer: BaseSerializer[MaintenanceVisit]) -> None:
         instance = serializer.instance

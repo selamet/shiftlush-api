@@ -6561,6 +6561,192 @@ paths:
                 items:
                   $ref: '#/components/schemas/ItemEdit'
           description: ''
+  /api/v1/messaging/balance/:
+    get:
+      operationId: messaging_balance_retrieve
+      tags:
+      - messaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Balance'
+          description: ''
+  /api/v1/messaging/bulk/:
+    post:
+      operationId: messaging_bulk_create
+      description: Texts the picked customers' primary contacts. A service message
+        needs no consent; a commercial one goes only to contacts who gave it, with
+        the firm's opt-out line.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A send retried with the same key is not sent twice.
+      tags:
+      - messaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkSmsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BulkSmsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BulkSmsRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkResult'
+          description: ''
+  /api/v1/messaging/messages/:
+    get:
+      operationId: messaging_messages_list
+      description: Every message the firm sent or tried to, newest first.
+      parameters:
+      - in: query
+        name: event
+        schema:
+          type: string
+          enum:
+          - bulk_commercial
+          - bulk_service
+          - fault_assigned
+          - fault_received
+          - fault_resolved
+          - test
+          - visit_done
+        description: |-
+          * `visit_done` - Visit done
+          * `fault_received` - Fault received
+          * `fault_assigned` - Fault assigned
+          * `fault_resolved` - Fault resolved
+          * `bulk_service` - Bulk, service
+          * `bulk_commercial` - Bulk, commercial
+          * `test` - Test
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - failed
+          - queued
+          - sent
+        description: |-
+          * `queued` - Queued
+          * `sent` - Sent
+          * `failed` - Failed
+      tags:
+      - messaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSmsMessageList'
+          description: ''
+  /api/v1/messaging/settings/:
+    get:
+      operationId: messaging_settings_retrieve
+      tags:
+      - messaging
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingSettings'
+          description: ''
+    patch:
+      operationId: messaging_settings_partial_update
+      tags:
+      - messaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMessagingSettingsWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedMessagingSettingsWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMessagingSettingsWriteRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingSettings'
+          description: ''
+  /api/v1/messaging/test/:
+    post:
+      operationId: messaging_test_create
+      description: Sends one message to the given number, whatever the switches say.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A send retried with the same key is not sent twice.
+      tags:
+      - messaging
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestSmsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TestSmsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TestSmsRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SmsMessage'
+          description: ''
   /api/v1/neighborhoods/:
     get:
       operationId: neighborhoods_list
@@ -9837,6 +10023,29 @@ components:
       - table_name
       - user_id
       - user_name
+    AutomaticSmsEvent:
+      enum:
+      - visit_done
+      - fault_received
+      - fault_assigned
+      - fault_resolved
+      type: string
+      description: |-
+        * `visit_done` - visit_done
+        * `fault_received` - fault_received
+        * `fault_assigned` - fault_assigned
+        * `fault_resolved` - fault_resolved
+    Balance:
+      type: object
+      properties:
+        balance:
+          type: string
+          nullable: true
+        error:
+          type: string
+      required:
+      - balance
+      - error
     BillingPeriodEnum:
       enum:
       - monthly
@@ -10089,6 +10298,50 @@ components:
           readOnly: true
       required:
       - count
+    BulkResult:
+      type: object
+      properties:
+        queued:
+          type: integer
+          description: Numbers that get (or would get) the message.
+        no_phone:
+          type: integer
+          description: Customers with no mobile number.
+        no_consent:
+          type: integer
+          description: Customers left out of a commercial send.
+      required:
+      - no_consent
+      - no_phone
+      - queued
+    BulkSmsRequest:
+      type: object
+      properties:
+        customers:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Leave out with `all_active` to text every active customer.
+          maxItems: 5000
+        all_active:
+          type: boolean
+          default: false
+        text:
+          type: string
+          minLength: 1
+          maxLength: 600
+        commercial:
+          type: boolean
+          default: false
+          description: 'Marketing: only to contacts with consent, with the opt-out
+            line added.'
+        dry_run:
+          type: boolean
+          default: false
+          description: Count only; send nothing.
+      required:
+      - text
     CancelRequest:
       type: object
       properties:
@@ -11353,6 +11606,8 @@ components:
           type: boolean
         receives_monthly_report:
           type: boolean
+        commercial_sms_consent:
+          type: boolean
         notes:
           type: string
       required:
@@ -11388,6 +11643,9 @@ components:
         receives_monthly_report:
           type: boolean
           readOnly: true
+        commercial_sms_consent:
+          type: boolean
+          readOnly: true
         notes:
           type: string
           readOnly: true
@@ -11400,6 +11658,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - commercial_sms_consent
       - created_at
       - customer_id
       - email
@@ -11443,6 +11702,8 @@ components:
         is_primary:
           type: boolean
         receives_monthly_report:
+          type: boolean
+        commercial_sms_consent:
           type: boolean
         notes:
           type: string
@@ -12496,6 +12757,41 @@ components:
           maxLength: 128
       required:
       - token
+    EventChangeRequest:
+      type: object
+      properties:
+        event:
+          $ref: '#/components/schemas/AutomaticSmsEvent'
+        enabled:
+          type: boolean
+        template:
+          type: string
+          description: Blank goes back to the default.
+          maxLength: 300
+      required:
+      - event
+    EventTemplate:
+      type: object
+      properties:
+        event:
+          $ref: '#/components/schemas/AutomaticSmsEvent'
+        enabled:
+          type: boolean
+        template:
+          type: string
+          description: The firm's wording, or the default.
+        default:
+          type: string
+        placeholders:
+          type: array
+          items:
+            type: string
+      required:
+      - default
+      - enabled
+      - event
+      - placeholders
+      - template
     FaultChannel:
       enum:
       - staff
@@ -14433,6 +14729,32 @@ components:
       - elevator
       - elevator_name
       - months
+    MessagingSettings:
+      type: object
+      properties:
+        provider:
+          $ref: '#/components/schemas/ProviderEnum'
+        username:
+          type: string
+          maxLength: 60
+        sender:
+          type: string
+          description: The approved sender name (baslik).
+          maxLength: 11
+        opt_out_text:
+          type: string
+          maxLength: 80
+        has_password:
+          type: boolean
+          readOnly: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventTemplate'
+          readOnly: true
+      required:
+      - events
+      - has_password
     MimeTypeEnum:
       enum:
       - application/pdf
@@ -16034,6 +16356,36 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedSmsMessageList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SmsMessage'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedStockLevelList:
       type: object
       required:
@@ -16798,6 +17150,8 @@ components:
           type: boolean
         receives_monthly_report:
           type: boolean
+        commercial_sms_consent:
+          type: boolean
         notes:
           type: string
     PatchedCustomerWriteRequest:
@@ -17165,6 +17519,29 @@ components:
           type: string
           description: The building's comment, with the rating. Optional.
           maxLength: 1000
+    PatchedMessagingSettingsWriteRequest:
+      type: object
+      properties:
+        provider:
+          $ref: '#/components/schemas/ProviderEnum'
+        username:
+          type: string
+          maxLength: 60
+        password:
+          type: string
+          writeOnly: true
+          description: Write-only. Omit to keep the stored one.
+          maxLength: 120
+        sender:
+          type: string
+          maxLength: 11
+        opt_out_text:
+          type: string
+          maxLength: 80
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventChangeRequest'
     PatchedNonConformityEditRequest:
       type: object
       description: |-
@@ -18487,6 +18864,14 @@ components:
       description: |-
         * `per_elevator` - Per elevator
         * `flat` - Flat
+    ProviderEnum:
+      enum:
+      - none
+      - netgsm
+      type: string
+      description: |-
+        * `none` - None
+        * `netgsm` - Netgsm
     Province:
       type: object
       properties:
@@ -19480,6 +19865,87 @@ components:
         * `caretaker` - Caretaker
         * `staff` - Building staff
         * `other` - Other
+    SmsEvent:
+      enum:
+      - visit_done
+      - fault_received
+      - fault_assigned
+      - fault_resolved
+      - bulk_service
+      - bulk_commercial
+      - test
+      type: string
+      description: |-
+        * `visit_done` - Visit done
+        * `fault_received` - Fault received
+        * `fault_assigned` - Fault assigned
+        * `fault_resolved` - Fault resolved
+        * `bulk_service` - Bulk, service
+        * `bulk_commercial` - Bulk, commercial
+        * `test` - Test
+    SmsMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+          description: 905XXXXXXXXX
+        text:
+          type: string
+          readOnly: true
+        event:
+          allOf:
+          - $ref: '#/components/schemas/SmsEvent'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SmsMessageStatusEnum'
+          readOnly: true
+        error:
+          type: string
+          readOnly: true
+        subject_type:
+          type: string
+          readOnly: true
+        subject_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sent_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - error
+      - event
+      - id
+      - phone
+      - sent_at
+      - status
+      - subject_id
+      - subject_type
+      - text
+    SmsMessageStatusEnum:
+      enum:
+      - queued
+      - sent
+      - failed
+      type: string
+      description: |-
+        * `queued` - Queued
+        * `sent` - Sent
+        * `failed` - Failed
     StaffRow:
       type: object
       properties:
@@ -20019,6 +20485,15 @@ components:
       required:
       - reason
       - terminated_at
+    TestSmsRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+          maxLength: 30
+      required:
+      - phone
     TokenResponse:
       type: object
       description: |-
@@ -20491,6 +20966,8 @@ components:
       - CURRENCY_MISMATCH
       - PERIOD_CLOSED
       - STOCK_INSUFFICIENT
+      - SMS_NOT_SET_UP
+      - SMS_OPT_OUT_MISSING
       - PART_USE_CLOSED
       - ALREADY_REVERSED
       - LINK_ALREADY_REVOKED
@@ -20588,6 +21065,8 @@ components:
         * `CURRENCY_MISMATCH` - The amount's currency differs from its account's or its cash account's
         * `PERIOD_CLOSED` - The date falls in a period the firm has closed
         * `STOCK_INSUFFICIENT` - The store does not hold that many of this part
+        * `SMS_NOT_SET_UP` - No SMS provider is set up for this firm
+        * `SMS_OPT_OUT_MISSING` - A commercial SMS needs the firm's opt-out line in its settings
         * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job
         * `ALREADY_REVERSED` - This document has already been cancelled
         * `LINK_ALREADY_REVOKED` - This document link has already been revoked

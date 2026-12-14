@@ -323,6 +323,9 @@ _RESOURCES: list[Resource] = [
         delete=True,
         scopable=True,
     ),
+    # F7: the SMS account, switches and templates, bulk sends and the log.
+    # The office reads the log; the owner and admin change and send.
+    _resource("messaging", "customers", read={OWNER, ADMIN, OPS}, write={OWNER, ADMIN}),
     # Who receives which notification, matching today's hard-wired recipients.
     # contracts/tasks.py
     _notify("notify_contract", "customers", {OWNER, ADMIN}),

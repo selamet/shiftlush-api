@@ -116,6 +116,9 @@ class CustomerContact(CompanyOwnedModel):
     #: Who the monthly report is e-mailed to. Needs an e-mail address, which the
     #: serializer enforces and unticks when the address is cleared.
     receives_monthly_report = models.BooleanField(default=False)
+    #: F7: agreed to commercial SMS (recorded in IYS by the firm). Service
+    #: messages about their own lifts need no consent.
+    commercial_sms_consent = models.BooleanField(default=False, db_default=False)
     notes = models.TextField(blank=True)
 
     class Meta:

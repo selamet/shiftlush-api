@@ -1203,6 +1203,9 @@ class TestEveryModelIsScoped:
             "stock.StockLevel",
             "stock.StockMovement",
             "stock.Store",
+            # F7: the log is list-only; both are tested in tests/test_messaging.py.
+            "messaging.MessagingSettings",
+            "messaging.SmsMessage",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
             "maintenance.ChecklistPeriod",

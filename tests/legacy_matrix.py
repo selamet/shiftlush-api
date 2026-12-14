@@ -206,4 +206,9 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
         WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
     },
+    # F7: SMS settings and sends by the owner and admin; operations reads the log.
+    "messaging": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS},
+        WRITE: {Role.OWNER, Role.ADMIN},
+    },
 }
