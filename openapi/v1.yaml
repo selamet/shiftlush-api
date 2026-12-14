@@ -2808,9 +2808,8 @@ paths:
   /api/v1/elevators/bulk/:
     post:
       operationId: elevators_bulk_create
-      description: 'A printable A4 sheet, twelve labels to the page. The identifiers
-        are sent in the body rather than the query string: a firm printing its whole
-        estate would otherwise build a URL no proxy will accept.'
+      description: 'Add N lifts to one building at once (F13): numbered names, the
+        shared fields on each. All of them or none.'
       parameters:
       - in: header
         name: Idempotency-Key
@@ -2824,23 +2823,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LabelRequestRequest'
+              $ref: '#/components/schemas/ElevatorBulkCreateRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/LabelRequestRequest'
+              $ref: '#/components/schemas/ElevatorBulkCreateRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/LabelRequestRequest'
+              $ref: '#/components/schemas/ElevatorBulkCreateRequest'
         required: true
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '201':
           content:
-            application/pdf:
+            application/json:
               schema:
-                type: string
-                format: binary
+                $ref: '#/components/schemas/ElevatorBulkResult'
           description: ''
   /api/v1/elevators/by-qr/{token}/:
     get:
@@ -2872,22 +2870,32 @@ paths:
   /api/v1/elevators/labels/:
     post:
       operationId: elevators_labels_create
-      description: |-
-        CRUD over a company-owned model.
-
-        PUT is not routed: partial update is the only update verb. A full replace
-        means the client has to send every field it does not want cleared, and the
-        moment the model grows a column, old clients start wiping it.
+      description: 'A printable A4 sheet, twelve labels to the page. The identifiers
+        are sent in the body rather than the query string: a firm printing its whole
+        estate would otherwise build a URL no proxy will accept.'
       tags:
       - elevators
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LabelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LabelRequestRequest'
+        required: true
       security:
       - jwtAuth: []
       responses:
         '200':
           content:
-            application/json:
+            application/pdf:
               schema:
-                $ref: '#/components/schemas/ElevatorDetail'
+                type: string
+                format: binary
           description: ''
   /api/v1/faults/:
     get:
@@ -10951,6 +10959,125 @@ components:
       - open_nonconformities
       - sealed_if_missed
       - type
+    ElevatorBulkCreateRequest:
+      type: object
+      properties:
+        building:
+          type: string
+          format: uuid
+        count:
+          type: integer
+          maximum: 50
+          minimum: 1
+        name_pattern:
+          type: string
+          minLength: 1
+          description: 'The name of each lift, "{n}" replaced by its number: "A Blok
+            {n}".'
+          maxLength: 80
+        start:
+          type: integer
+          maximum: 9999
+          minimum: 0
+          default: 1
+        shared:
+          $ref: '#/components/schemas/ElevatorBulkSharedRequest'
+      required:
+      - building
+      - count
+      - name_pattern
+    ElevatorBulkResult:
+      type: object
+      properties:
+        created:
+          type: integer
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - created
+      - ids
+    ElevatorBulkSharedRequest:
+      type: object
+      description: What every lift of a bulk add shares. Checked per lift on save.
+      properties:
+        category:
+          oneOf:
+          - $ref: '#/components/schemas/ElevatorCategory'
+          - $ref: '#/components/schemas/BlankEnum'
+        drive_type:
+          oneOf:
+          - $ref: '#/components/schemas/DriveTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        control_type:
+          oneOf:
+          - $ref: '#/components/schemas/ControlTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        door_type:
+          oneOf:
+          - $ref: '#/components/schemas/DoorTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        has_car_door:
+          type: boolean
+          nullable: true
+        machine_room:
+          oneOf:
+          - $ref: '#/components/schemas/MachineRoomEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        capacity_kg:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        capacity_persons:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        stop_count:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        entrance_count:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+          nullable: true
+        speed_mps:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,2})?$
+          nullable: true
+        brand:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        manufacturer:
+          type: string
+          maxLength: 150
+        installer:
+          type: string
+          maxLength: 150
+        installation_date:
+          type: string
+          format: date
+          nullable: true
+        maintenance_interval_days:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        notes:
+          type: string
     ElevatorByQr:
       type: object
       description: |-

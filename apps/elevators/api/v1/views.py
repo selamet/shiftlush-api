@@ -157,15 +157,6 @@ class ElevatorViewSet(TenantViewSet[Elevator]):
         return Response(ElevatorByQrSerializer(elevator).data)
 
     @extend_schema(
-        request=LabelRequestSerializer,
-        responses={(200, "application/pdf"): OpenApiTypes.BINARY},
-        description=(
-            "A printable A4 sheet, twelve labels to the page. The identifiers "
-            "are sent in the body rather than the query string: a firm printing "
-            "its whole estate would otherwise build a URL no proxy will accept."
-        ),
-    )
-    @extend_schema(
         request=ElevatorBulkCreateSerializer,
         responses={201: ElevatorBulkResultSerializer},
         parameters=[IDEMPOTENCY_KEY],
@@ -197,6 +188,15 @@ class ElevatorViewSet(TenantViewSet[Elevator]):
                 ids.append(serializer.instance.pk)  # type: ignore[union-attr]
         return Response({"created": len(ids), "ids": ids}, status=status.HTTP_201_CREATED)
 
+    @extend_schema(
+        request=LabelRequestSerializer,
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY},
+        description=(
+            "A printable A4 sheet, twelve labels to the page. The identifiers "
+            "are sent in the body rather than the query string: a firm printing "
+            "its whole estate would otherwise build a URL no proxy will accept."
+        ),
+    )
     @action(detail=False, methods=["post"], url_path="labels")
     def labels(self, request: Request) -> HttpResponse:
         form = LabelRequestSerializer(data=request.data)
