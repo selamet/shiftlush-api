@@ -2731,6 +2731,11 @@ paths:
       description: Invoices sent as e-Fatura or e-Arsiv, newest first.
       parameters:
       - in: query
+        name: draft
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: kind
         schema:
           type: string

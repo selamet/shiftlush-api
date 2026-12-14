@@ -86,7 +86,7 @@ class EInvoiceViewSet(
     permission_classes = [RolePermission]
     serializer_class = EInvoiceSerializer
     idempotency_key_required = True
-    filterset_fields = ["status", "kind"]
+    filterset_fields = ["status", "kind", "draft"]
 
     def get_queryset(self) -> QuerySet[EInvoice]:
         return EInvoice.objects.filter(is_deleted=False).select_related("draft__customer")
