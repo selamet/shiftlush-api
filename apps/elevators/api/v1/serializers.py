@@ -21,6 +21,7 @@ from apps.elevators.models import (
 from apps.inspections.api.v1.serializers import OpenCorrectionMixin
 from core.error_codes import ErrorCode
 from core.permissions import READ, may
+from core.scheduling import local_today
 
 
 class StrictMixin:
@@ -258,7 +259,7 @@ class ElevatorWriteSerializer(StrictMixin, serializers.ModelSerializer[Elevator]
         ]
 
     def validate_installation_date(self, value: date | None) -> date | None:
-        if value and value > date.today():
+        if value and value > local_today():
             raise serializers.ValidationError(code=ErrorCode.INSTALLATION_DATE_IN_FUTURE)
         return value
 

@@ -8,7 +8,7 @@ about it, the photos, and the retention job for public reporters.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -39,10 +39,11 @@ from apps.users.services import issue_tokens, register_company
 from core import scheduling
 from core.context import company_context, system_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests.test_attachments import FakeS3, uploaded
 
 PASSWORD = "correct-horse-battery"
-TODAY = date.today()
+TODAY = local_today()
 
 
 def make_user(company: Any, role: str, email: str, first_name: str = "") -> User:

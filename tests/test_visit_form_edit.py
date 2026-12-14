@@ -7,7 +7,6 @@ the period is fixed once the visit exists. A legacy visit keeps its old way.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from django.urls import reverse
@@ -22,6 +21,7 @@ from apps.maintenance.models import (
 )
 from core.context import company_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 from tests.test_maintenance_technician import api_for
 from tests.test_visit_form_create import (
@@ -188,7 +188,7 @@ def test_legacy_visit_can_still_be_corrected_with_item_codes(visit_fixture):
             elevator=elevator,
             contract=contract,
             technician=owner,
-            visit_date=date.today(),
+            visit_date=local_today(),
             status=VisitStatus.COMPLETED,
         )
 

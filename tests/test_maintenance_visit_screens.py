@@ -23,6 +23,7 @@ from apps.maintenance.models import MaintenanceVisit, VisitStatus
 from apps.users.models import Role, User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 from tests.visit_forms import monthly_form
 
@@ -78,12 +79,12 @@ def record_visit(owner: User, elevator: Any, contract: Any, day: date) -> Any:
 class TestTheElevatorShowsItsMaintenanceDates:
     def test_they_are_on_the_detail_response(self, visit_fixture):
         _, owner, elevator, contract = visit_fixture
-        record_visit(owner, elevator, contract, date.today() - timedelta(days=3))
+        record_visit(owner, elevator, contract, local_today() - timedelta(days=3))
 
         detail = api_for(owner).get(reverse("elevator-detail", args=[elevator.id])).data
 
-        assert detail["last_maintenance_date"] == str(date.today() - timedelta(days=3))
-        assert detail["next_maintenance_date"] == str(date.today() + timedelta(days=27))
+        assert detail["last_maintenance_date"] == str(local_today() - timedelta(days=3))
+        assert detail["next_maintenance_date"] == str(local_today() + timedelta(days=27))
 
     def test_they_are_null_before_any_visit(self, visit_fixture):
         _, owner, elevator, _ = visit_fixture
@@ -153,7 +154,7 @@ class TestTheOfficeCanNameATechnician:
 class TestTheListNarrowsToADateRange:
     def test_after_and_before_are_inclusive(self, visit_fixture):
         _, owner, elevator, contract = visit_fixture
-        today = date.today()
+        today = local_today()
         for days_ago in (10, 5, 1):
             record_visit(owner, elevator, contract, today - timedelta(days=days_ago))
 
@@ -179,9 +180,9 @@ class TestAVisitMovedToAnotherLift:
                 company=company, building=elevator.building, qr_token="z" * 24
             )
             ContractElevator.objects.create(
-                company=company, contract=contract, elevator=other, added_at=date.today()
+                company=company, contract=contract, elevator=other, added_at=local_today()
             )
-        visit = record_visit(owner, elevator, contract, date.today() - timedelta(days=2))
+        visit = record_visit(owner, elevator, contract, local_today() - timedelta(days=2))
         assert Elevator.unscoped.get(id=elevator.id).next_maintenance_date is not None
 
         response = api_for(owner).patch(

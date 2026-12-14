@@ -28,6 +28,7 @@ from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from core.error_codes import ErrorCode
 from core.exceptions import BusinessRuleError
+from core.scheduling import local_today
 from tests.visit_forms import monthly_form
 
 PASSWORD = "correct-horse-battery"
@@ -61,14 +62,14 @@ def visit_fixture(db):
             contract_number="C-1",
             status=ContractStatus.ACTIVE,
             scope=Scope.MAINTENANCE_ONLY,
-            start_date=date.today() - timedelta(days=30),
-            end_date=date.today() + timedelta(days=335),
+            start_date=local_today() - timedelta(days=30),
+            end_date=local_today() + timedelta(days=335),
             pricing_type=PricingType.FLAT,
             monthly_fee="1000.00",
             vat_rate="20.00",
         )
         ContractElevator.objects.create(
-            company=company, contract=contract, elevator=elevator, added_at=date.today()
+            company=company, contract=contract, elevator=elevator, added_at=local_today()
         )
     return company, owner, elevator, contract
 
@@ -82,7 +83,7 @@ class TestMaintenanceVisitModel:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.COMPLETED,
             )
             item = MaintenanceVisitItem.objects.create(
@@ -105,7 +106,7 @@ class TestMaintenanceVisitModel:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.COMPLETED,
             )
             MaintenanceVisitItem.objects.create(
@@ -125,7 +126,6 @@ class TestMaintenanceVisitModel:
 
 class TestElevatorMaintenanceFields:
     def test_new_fields_default_to_null(self, db):
-        from datetime import date
 
         from apps.companies.models import Company
         from apps.customers.models import Customer, CustomerType
@@ -170,8 +170,8 @@ class TestEnsureActiveContract:
                 contract_number="C-3",
                 status=ContractStatus.ACTIVE,
                 scope=Scope.MAINTENANCE_ONLY,
-                start_date=date.today(),
-                end_date=date.today() + timedelta(days=365),
+                start_date=local_today(),
+                end_date=local_today() + timedelta(days=365),
                 pricing_type=PricingType.FLAT,
                 monthly_fee="500.00",
                 vat_rate="20.00",
@@ -218,7 +218,7 @@ class TestRecalculateNextMaintenance:
         from apps.maintenance import services
 
         company, owner, elevator, contract = visit_fixture
-        visit_date = date.today() - timedelta(days=5)
+        visit_date = local_today() - timedelta(days=5)
         with company_context(company.id):
             MaintenanceVisit.objects.create(
                 company=company,
@@ -245,7 +245,7 @@ class TestRecalculateNextMaintenance:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.ACCESS_DENIED,
             )
             services.recalculate_next_maintenance(elevator)
@@ -256,8 +256,8 @@ class TestRecalculateNextMaintenance:
         from apps.maintenance import services
 
         company, owner, elevator, contract = visit_fixture
-        older = date.today() - timedelta(days=40)
-        newer = date.today() - timedelta(days=2)
+        older = local_today() - timedelta(days=40)
+        newer = local_today() - timedelta(days=2)
         with company_context(company.id):
             MaintenanceVisit.objects.create(
                 company=company,
@@ -292,7 +292,7 @@ class TestSetChecklist:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.COMPLETED,
             )
             services.set_checklist(
@@ -328,7 +328,7 @@ class TestMaintenanceVisitSerializers:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.COMPLETED,
             )
             MaintenanceVisitItem.objects.create(
@@ -358,7 +358,7 @@ class TestMaintenanceVisitSerializers:
                     "elevator": str(elevator.id),
                     "contract": str(contract.id),
                     "technician": str(owner.id),
-                    "visit_date": str(date.today()),
+                    "visit_date": str(local_today()),
                     "status": VisitStatus.COMPLETED,
                     "signature_status": "not_present",
                     "not_a_real_field": "x",
@@ -388,7 +388,7 @@ class TestMaintenanceVisitAPI:
                 "elevator": str(elevator.id),
                 "contract": str(contract.id),
                 "technician": str(owner.id),
-                "visit_date": str(date.today()),
+                "visit_date": str(local_today()),
                 "status": VisitStatus.COMPLETED,
                 "signature_status": "not_present",
                 **monthly_form(elevator.company_id),
@@ -415,7 +415,7 @@ class TestMaintenanceVisitAPI:
 
         with company_context(company.id):
             elevator.refresh_from_db()
-            assert elevator.last_maintenance_date == date.today()
+            assert elevator.last_maintenance_date == local_today()
 
     def test_create_without_an_active_contract_is_a_422(self, visit_fixture):
         company, owner, elevator, contract = visit_fixture
@@ -429,7 +429,7 @@ class TestMaintenanceVisitAPI:
                 "elevator": str(elevator.id),
                 "contract": str(contract.id),
                 "technician": str(owner.id),
-                "visit_date": str(date.today()),
+                "visit_date": str(local_today()),
                 "status": VisitStatus.COMPLETED,
                 "signature_status": "not_present",
                 **monthly_form(elevator.company_id),
@@ -447,7 +447,7 @@ class TestMaintenanceVisitAPI:
                 "elevator": str(elevator.id),
                 "contract": str(contract.id),
                 "technician": str(owner.id),
-                "visit_date": str(date.today()),
+                "visit_date": str(local_today()),
                 "status": VisitStatus.ACCESS_DENIED,
             },
         )
@@ -466,7 +466,7 @@ class TestMaintenanceVisitAPI:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.COMPLETED,
             )
             technician = User.objects.create_user(
@@ -509,7 +509,7 @@ class TestMaintenanceVisitAPI:
                 "elevator": str(elevator.id),
                 "contract": str(contract.id),
                 "technician": str(technician.id),
-                "visit_date": str(date.today()),
+                "visit_date": str(local_today()),
                 "status": VisitStatus.COMPLETED,
                 "signature_status": "not_present",
                 **monthly_form(elevator.company_id),
@@ -544,7 +544,7 @@ class TestVisitReadsByLabel:
                 elevator=elevator,
                 contract=contract,
                 technician=owner,
-                visit_date=date.today(),
+                visit_date=local_today(),
                 status=VisitStatus.COMPLETED,
                 **fields,
             )

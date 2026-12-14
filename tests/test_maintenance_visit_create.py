@@ -8,7 +8,7 @@ it, and either records everything or nothing.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 from unittest import mock
 from uuid import uuid4
@@ -28,6 +28,7 @@ from apps.maintenance.models import (
 from apps.users.models import User
 from apps.users.services import issue_tokens
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 from tests.visit_forms import monthly_form
 
@@ -45,7 +46,7 @@ def body(elevator: Any, contract: Any, owner: User, **extra: Any) -> dict[str, A
         "elevator": str(elevator.id),
         "contract": str(contract.id),
         "technician": str(owner.id),
-        "visit_date": str(date.today()),
+        "visit_date": str(local_today()),
         "status": VisitStatus.COMPLETED,
         # A completed visit says whether the building signed (visit signature).
         "signature_status": "not_present",

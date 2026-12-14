@@ -29,6 +29,7 @@ from apps.properties.models import Building, BuildingType
 from apps.users.models import User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context, system_context
+from core.scheduling import local_today
 
 PASSWORD = "correct-horse-battery"
 
@@ -41,7 +42,7 @@ def api_for(user: User) -> APIClient:
 
 @pytest.fixture
 def firm(db):
-    from datetime import date, timedelta
+    from datetime import timedelta
 
     company, owner = register_company(
         legal_name="Firm Ltd",
@@ -76,8 +77,8 @@ def firm(db):
                 customer=customer,
                 contract_number=f"{customer.legal_name}-1",
                 scope=Scope.MAINTENANCE_ONLY,
-                start_date=date.today(),
-                end_date=date.today() + timedelta(days=365),
+                start_date=local_today(),
+                end_date=local_today() + timedelta(days=365),
                 pricing_type=PricingType.FLAT,
                 monthly_fee="1000.00",
             )

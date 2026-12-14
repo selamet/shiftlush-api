@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -34,6 +34,7 @@ from apps.users.models import User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from core.filters import StableOrderingFilter
+from core.scheduling import local_today
 
 PASSWORD = "correct-horse-battery"
 
@@ -93,7 +94,7 @@ class TestListsStayOrderedWhenRowsTieOnTheSortKey:
 
     def test_contracts_with_the_same_start_date(self, firm):
         company, owner, customer = firm
-        same_day = date.today()
+        same_day = local_today()
         with company_context(company.id):
             for i in range(3):
                 Contract.objects.create(

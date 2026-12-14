@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
@@ -19,6 +19,7 @@ from apps.users.models import User
 from apps.users.services import register_company
 from core import storage
 from core.context import company_context
+from core.scheduling import local_today
 from tests.test_attachments import FakeS3, uploaded
 
 PASSWORD = "correct-horse-battery"
@@ -62,21 +63,21 @@ def a_visit(db):
             contract_number="C-2",
             status=ContractStatus.ACTIVE,
             scope=Scope.MAINTENANCE_ONLY,
-            start_date=date.today() - timedelta(days=10),
-            end_date=date.today() + timedelta(days=355),
+            start_date=local_today() - timedelta(days=10),
+            end_date=local_today() + timedelta(days=355),
             pricing_type=PricingType.FLAT,
             monthly_fee="1000.00",
             vat_rate="20.00",
         )
         ContractElevator.objects.create(
-            company=company, contract=contract, elevator=elevator, added_at=date.today()
+            company=company, contract=contract, elevator=elevator, added_at=local_today()
         )
         visit = MaintenanceVisit.objects.create(
             company=company,
             elevator=elevator,
             contract=contract,
             technician=owner,
-            visit_date=date.today(),
+            visit_date=local_today(),
             status=VisitStatus.COMPLETED,
         )
     return company, visit

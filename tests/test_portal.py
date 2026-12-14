@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 from unittest import mock
 
@@ -51,12 +51,13 @@ from apps.properties.models import Building, BuildingType
 from apps.users import services as user_services
 from core.context import company_context, get_current_company_id
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests.test_attachments import FakeS3
 from tests.test_faults import Shop, api_for
 
 PASSWORD = "correct-horse-battery"
 NEW_PASSWORD = "staple-battery-horse"
-TODAY = date.today()
+TODAY = local_today()
 
 #: Written into every internal field of the fixture. None may reach a contact.
 SECRETS = (
