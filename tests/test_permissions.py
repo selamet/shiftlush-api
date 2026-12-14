@@ -106,6 +106,8 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("notes", WRITE): {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
     ("checkins", READ): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
     ("checkins", WRITE): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
+    ("projects", READ): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.ACCOUNTANT},
+    ("projects", WRITE): {Role.OWNER, Role.ADMIN, Role.OPERATIONS},
     # F3: public document links.
     ("document_link", READ): {
         Role.OWNER,

@@ -324,6 +324,14 @@ class ErrorCode(models.TextChoices):
         "CHECK_IN_EXISTS",
         "This visit or fault already has a location check-in",
     )
+    PROJECT_CLOSED = (
+        "PROJECT_CLOSED",
+        "This project is handed over or cancelled and can no longer change",
+    )
+    PROJECT_STAGE_NOT_ALLOWED = (
+        "PROJECT_STAGE_NOT_ALLOWED",
+        "A project only moves forward, one stage at a time, and is handed over last",
+    )
     PART_USE_CLOSED = (
         "PART_USE_CLOSED",
         "Parts can no longer be added to or taken off this job",
