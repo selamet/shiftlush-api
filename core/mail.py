@@ -255,6 +255,8 @@ NOTIFICATION_SUBJECT_SCREENS = {
     "reports": "reports",
     # F4: a part at its critical level opens the stock screen.
     "part": "stock",
+    # F6: a cheque or note falling due opens the notes screen.
+    "note": "finance/notes",
 }
 
 

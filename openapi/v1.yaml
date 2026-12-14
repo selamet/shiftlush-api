@@ -4575,10 +4575,12 @@ paths:
           - bank
           - card
           - cash
+          - notes
         description: |-
           * `cash` - Cash
           * `bank` - Bank
           * `card` - Card
+          * `notes` - Cheques and notes
       - name: ordering
         required: false
         in: query
@@ -4716,10 +4718,12 @@ paths:
           - bank
           - card
           - cash
+          - notes
         description: |-
           * `cash` - Cash
           * `bank` - Bank
           * `card` - Card
+          * `notes` - Cheques and notes
       - name: ordering
         required: false
         in: query
@@ -6782,6 +6786,212 @@ paths:
               schema:
                 $ref: '#/components/schemas/NonConformity'
           description: ''
+  /api/v1/notes/:
+    get:
+      operationId: notes_list
+      description: Cheques and promissory notes received from customers or given to
+        suppliers.
+      parameters:
+      - in: query
+        name: account
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: due_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: due_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - cheque
+          - promissory
+        description: |-
+          * `cheque` - Cheque
+          * `promissory` - Promissory note
+      - in: query
+        name: open
+        schema:
+          type: boolean
+        description: Still waiting on its due date
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      - in: query
+        name: side
+        schema:
+          type: string
+          enum:
+          - given
+          - received
+        description: |-
+          * `received` - Received
+          * `given` - Given
+      - in: query
+        name: status
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - at_bank
+            - bounced
+            - collected
+            - endorsed
+            - given
+            - in_hand
+            - paid
+            - returned
+        description: |-
+          * `in_hand` - In hand
+          * `at_bank` - Sent for collection
+          * `endorsed` - Endorsed
+          * `collected` - Collected
+          * `given` - Given
+          * `paid` - Paid
+          * `bounced` - Bounced
+          * `returned` - Returned
+        explode: true
+        style: form
+      tags:
+      - notes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNoteList'
+          description: ''
+    post:
+      operationId: notes_create
+      description: Record a note received or given; it posts to the ledger at once.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/v1/notes/{id}/:
+    get:
+      operationId: notes_retrieve
+      description: Cheques and promissory notes received from customers or given to
+        suppliers.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this note.
+        required: true
+      tags:
+      - notes
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
+  /api/v1/notes/{id}/move/:
+    post:
+      operationId: notes_move_create
+      description: 'Move a note on: to the bank, endorsed, collected, paid, bounced
+        or returned.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this note.
+        required: true
+      tags:
+      - notes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteMoveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NoteMoveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NoteMoveRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Note'
+          description: ''
   /api/v1/notifications/:
     get:
       operationId: notifications_list
@@ -6808,6 +7018,7 @@ paths:
           - invoice_drafts_ready
           - maintenance_overdue
           - monthly_reports_ready
+          - note_due
           - stock_critical
           - visit_assigned
           - visit_attention
@@ -6832,6 +7043,7 @@ paths:
           * `monthly_reports_ready` - Monthly reports ready
           * `visit_attention` - Visit recorded with attention answers
           * `stock_critical` - Part at its critical level
+          * `note_due` - Cheque or note falling due
       - name: ordering
         required: false
         in: query
@@ -10195,11 +10407,13 @@ components:
       - cash
       - bank
       - card
+      - notes
       type: string
       description: |-
         * `cash` - Cash
         * `bank` - Bank
         * `card` - Card
+        * `notes` - Cheques and notes
     CashAccountListItem:
       oneOf:
       - $ref: '#/components/schemas/CashAccountRead'
@@ -10296,11 +10510,15 @@ components:
       - default
       - carried_over
       - pocket
+      - notes_in
+      - notes_out
       type: string
       description: |-
         * `default` - Default till
         * `carried_over` - Carried over from M7
         * `pocket` - Pocket
+        * `notes_in` - Notes received
+        * `notes_out` - Notes given
     CashAccountWriteRequest:
       type: object
       description: |-
@@ -13135,6 +13353,8 @@ components:
             * `default` - Default till
             * `carried_over` - Carried over from M7
             * `pocket` - Pocket
+            * `notes_in` - Notes received
+            * `notes_out` - Notes given
           oneOf:
           - $ref: '#/components/schemas/CashAccountRole'
           - $ref: '#/components/schemas/BlankEnum'
@@ -14842,6 +15062,7 @@ components:
       - opening
       - reversal
       - purchase
+      - note
       type: string
       description: |-
         * `invoice` - Invoice
@@ -14853,6 +15074,7 @@ components:
         * `opening` - Opening balance
         * `reversal` - Reversal
         * `purchase` - Purchase
+        * `note` - Cheque or note
     Neighborhood:
       type: object
       properties:
@@ -14970,6 +15192,265 @@ components:
         * `open` - Open
         * `fixed` - Fixed
         * `waived` - Waived
+    Note:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        side:
+          allOf:
+          - $ref: '#/components/schemas/NoteSide'
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/NoteKind'
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        bank:
+          type: string
+          readOnly: true
+        branch:
+          type: string
+          readOnly: true
+        drawer:
+          type: string
+          readOnly: true
+        account:
+          type: string
+          format: uuid
+          readOnly: true
+        party_name:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/NoteStatus'
+          readOnly: true
+        endorsed_to:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        endorsed_to_name:
+          type: string
+          readOnly: true
+        settled_through:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        settled_through_name:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/NoteEvent'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - account
+      - amount
+      - bank
+      - branch
+      - created_at
+      - currency
+      - date
+      - drawer
+      - due_date
+      - endorsed_to
+      - endorsed_to_name
+      - events
+      - id
+      - kind
+      - note
+      - number
+      - party_name
+      - settled_through
+      - settled_through_name
+      - side
+      - status
+    NoteCreateRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        side:
+          $ref: '#/components/schemas/NoteSide'
+        kind:
+          $ref: '#/components/schemas/NoteKind'
+        number:
+          type: string
+          minLength: 1
+          maxLength: 40
+        bank:
+          type: string
+          default: ''
+          maxLength: 100
+        branch:
+          type: string
+          default: ''
+          maxLength: 100
+        drawer:
+          type: string
+          default: ''
+          description: Who signed it. The customer's name when omitted on a received
+            note.
+          maxLength: 200
+        account:
+          type: string
+          format: uuid
+          description: The customer's account (received) or the supplier's (given).
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        note:
+          type: string
+          default: ''
+      required:
+      - account
+      - amount
+      - due_date
+      - kind
+      - number
+      - side
+    NoteEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/NoteStatus'
+        date:
+          type: string
+          format: date
+        comment:
+          type: string
+          maxLength: 300
+        by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - by_name
+      - created_at
+      - date
+      - id
+      - status
+    NoteKind:
+      enum:
+      - cheque
+      - promissory
+      type: string
+      description: |-
+        * `cheque` - Cheque
+        * `promissory` - Promissory note
+    NoteMoveRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        to:
+          allOf:
+          - $ref: '#/components/schemas/NoteStatus'
+          description: |-
+            Where the note goes; in_hand takes one back from the bank.
+
+            * `in_hand` - In hand
+            * `at_bank` - Sent for collection
+            * `endorsed` - Endorsed
+            * `collected` - Collected
+            * `given` - Given
+            * `paid` - Paid
+            * `bounced` - Bounced
+            * `returned` - Returned
+        date:
+          type: string
+          format: date
+        cash_account:
+          type: string
+          format: uuid
+          description: 'For collected or paid: the bank or till.'
+        endorsed_to:
+          type: string
+          format: uuid
+          description: 'For endorsed: the supplier''s account.'
+        comment:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - to
+    NoteSide:
+      enum:
+      - received
+      - given
+      type: string
+      description: |-
+        * `received` - Received
+        * `given` - Given
+    NoteStatus:
+      enum:
+      - in_hand
+      - at_bank
+      - endorsed
+      - collected
+      - given
+      - paid
+      - bounced
+      - returned
+      type: string
+      description: |-
+        * `in_hand` - In hand
+        * `at_bank` - Sent for collection
+        * `endorsed` - Endorsed
+        * `collected` - Collected
+        * `given` - Given
+        * `paid` - Paid
+        * `bounced` - Bounced
+        * `returned` - Returned
     Notification:
       type: object
       properties:
@@ -15031,6 +15512,7 @@ components:
       - monthly_reports_ready
       - visit_attention
       - stock_critical
+      - note_due
       type: string
       description: |-
         * `contract_renewal_due` - Contract renewal due
@@ -15053,6 +15535,7 @@ components:
         * `monthly_reports_ready` - Monthly reports ready
         * `visit_attention` - Visit recorded with attention answers
         * `stock_critical` - Part at its critical level
+        * `note_due` - Cheque or note falling due
     NotificationPreference:
       type: object
       properties:
@@ -15874,6 +16357,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Movement'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedNoteList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Note'
         pagination:
           type: object
           required:
@@ -20801,6 +21314,7 @@ components:
       - CURRENCY_MISMATCH
       - PERIOD_CLOSED
       - STOCK_INSUFFICIENT
+      - NOTE_MOVE_NOT_ALLOWED
       - PART_USE_CLOSED
       - ALREADY_REVERSED
       - LINK_ALREADY_REVOKED
@@ -20898,6 +21412,7 @@ components:
         * `CURRENCY_MISMATCH` - The amount's currency differs from its account's or its cash account's
         * `PERIOD_CLOSED` - The date falls in a period the firm has closed
         * `STOCK_INSUFFICIENT` - The store does not hold that many of this part
+        * `NOTE_MOVE_NOT_ALLOWED` - The cheque or note cannot move to that status from where it is
         * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job
         * `ALREADY_REVERSED` - This document has already been cancelled
         * `LINK_ALREADY_REVOKED` - This document link has already been revoked

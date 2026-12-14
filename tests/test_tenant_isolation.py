@@ -493,6 +493,22 @@ def _build_firm(letter: str, seed: int) -> Firm:
             by=owner,
         )
         usage = stock.use_part(part=part, quantity=Decimal("1"), fault=fault, by=owner)
+        # F6: a cheque, as a bare row: posting it would move the totals the
+        # ledger assertions below are written against.
+        from apps.notes.models import Note
+
+        cheque = Note.objects.create(
+            company=company,
+            side="received",
+            kind="cheque",
+            number=f"CK-{letter}",
+            account=account,
+            amount=Decimal("40.00"),
+            currency="TRY",
+            date=TODAY,
+            due_date=TODAY,
+            status="in_hand",
+        )
 
     return Firm(
         company=company,
@@ -531,6 +547,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "stock-store": store,
             "stock-purchase": purchase,
             "part-usage": usage,
+            "note": cheque,
         },
     )
 
@@ -1203,6 +1220,9 @@ class TestEveryModelIsScoped:
             "stock.StockLevel",
             "stock.StockMovement",
             "stock.Store",
+            # F6: over HTTP in the sweep above, and in tests/test_notes.py.
+            "notes.Note",
+            "notes.NoteEvent",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
             "maintenance.ChecklistPeriod",
