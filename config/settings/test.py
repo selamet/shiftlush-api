@@ -68,3 +68,6 @@ DEMO_SIGNATURE_IMAGES = False
 
 # F7: SMS go to an in-memory outbox, never to a provider.
 SMS_PROVIDER_OVERRIDE = "fake"
+
+# F9: e-invoices go to an in-memory integrator.
+EINVOICE_PROVIDER_OVERRIDE = "fake"

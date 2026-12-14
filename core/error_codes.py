@@ -308,6 +308,18 @@ class ErrorCode(models.TextChoices):
         "NOTE_MOVE_NOT_ALLOWED",
         "The cheque or note cannot move to that status from where it is",
     )
+    EINVOICE_NOT_SET_UP = (
+        "EINVOICE_NOT_SET_UP",
+        "No e-invoice integrator is connected for this firm",
+    )
+    EINVOICE_REFUSED = (
+        "EINVOICE_REFUSED",
+        "The e-invoice integrator refused the request or could not be reached",
+    )
+    EINVOICE_NOT_CANCELLABLE = (
+        "EINVOICE_NOT_CANCELLABLE",
+        "This e-invoice can no longer be cancelled from here",
+    )
     PART_USE_CLOSED = (
         "PART_USE_CLOSED",
         "Parts can no longer be added to or taken off this job",

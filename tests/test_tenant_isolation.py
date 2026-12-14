@@ -509,6 +509,21 @@ def _build_firm(letter: str, seed: int) -> Firm:
             due_date=TODAY,
             status="in_hand",
         )
+        # F9: an e-invoice, as a bare row on the draft.
+        from django.utils import timezone as tz
+
+        from apps.einvoice.models import EInvoice
+
+        einvoice = EInvoice.objects.create(
+            company=company,
+            draft=draft,
+            kind="e_arsiv",
+            status="sent",
+            number=f"EAR{letter}",
+            ettn=f"ettn-{letter}",
+            provider_ref=f"ref-{letter}",
+            sent_at=tz.now(),
+        )
 
     return Firm(
         company=company,
@@ -548,6 +563,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "stock-purchase": purchase,
             "part-usage": usage,
             "note": cheque,
+            "e-invoice": einvoice,
         },
     )
 
@@ -1226,6 +1242,9 @@ class TestEveryModelIsScoped:
             # F6: over HTTP in the sweep above, and in tests/test_notes.py.
             "notes.Note",
             "notes.NoteEvent",
+            # F9: over HTTP in the sweep above, and in tests/test_einvoice.py.
+            "einvoice.EInvoice",
+            "einvoice.EInvoiceSettings",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
             "maintenance.ChecklistPeriod",
