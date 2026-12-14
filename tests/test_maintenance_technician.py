@@ -12,7 +12,6 @@ work.
 
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 from uuid import uuid4
 
@@ -29,6 +28,7 @@ from apps.users.models import Role, User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 from tests.test_pagination_ordering import _routed_views
 from tests.visit_forms import monthly_form
@@ -70,7 +70,7 @@ def visit_body(elevator: Any, contract: Any, **extra: Any) -> dict[str, Any]:
     payload = {
         "elevator": str(elevator.id),
         "contract": str(contract.id),
-        "visit_date": str(date.today()),
+        "visit_date": str(local_today()),
         "status": VisitStatus.COMPLETED,
         "signature_status": "not_present",
         **extra,

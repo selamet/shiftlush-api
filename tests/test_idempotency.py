@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 import time
 from contextlib import contextmanager
-from datetime import date, timedelta
+from datetime import timedelta
 from io import StringIO
 
 import pytest
@@ -32,10 +32,11 @@ from core import idempotency
 from core.context import company_context, system_context
 from core.idempotency import PENDING_TIMEOUT, replay_protected
 from core.models import IdempotencyKey
+from core.scheduling import local_today
 from tests.identifiers import tax_number
 
 PASSWORD = "correct-horse-battery"
-TODAY = date.today()
+TODAY = local_today()
 KEY = "9f1c0e2a-retry-once"
 
 

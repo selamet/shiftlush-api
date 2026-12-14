@@ -6,7 +6,7 @@ firm with only drafts could not record a visit (NO_ACTIVE_CONTRACT_FOR_ELEVATOR)
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -27,6 +27,7 @@ from apps.users.models import Role, User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context, system_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests.visit_forms import monthly_form
 
 PASSWORD = "correct-horse-battery"
@@ -66,14 +67,14 @@ def firm(db):
             contract_number="C-1",
             status=ContractStatus.DRAFT,
             scope=Scope.MAINTENANCE_ONLY,
-            start_date=date.today() - timedelta(days=30),
-            end_date=date.today() + timedelta(days=335),
+            start_date=local_today() - timedelta(days=30),
+            end_date=local_today() + timedelta(days=335),
             pricing_type=PricingType.FLAT,
             monthly_fee="1000.00",
             vat_rate="20.00",
         )
         ContractElevator.objects.create(
-            company=company, contract=contract, elevator=elevator, added_at=date.today()
+            company=company, contract=contract, elevator=elevator, added_at=local_today()
         )
     return company, owner, elevator, contract
 
@@ -117,7 +118,7 @@ def test_only_a_draft_is_activated(firm, status):
     _, owner, _, contract = firm
     # A queryset update: a bare save() goes through the tenant-scoped manager.
     Contract.unscoped.filter(pk=contract.pk).update(
-        status=status, terminated_at=date.today() if status == "terminated" else None
+        status=status, terminated_at=local_today() if status == "terminated" else None
     )
     response = activate(owner, contract)
     assert response.status_code == 422
@@ -145,7 +146,7 @@ def test_a_visit_is_accepted_once_the_contract_is_active(firm):
         "elevator": str(elevator.id),
         "contract": str(contract.id),
         "technician": str(owner.id),
-        "visit_date": str(date.today()),
+        "visit_date": str(local_today()),
         "status": "completed",
         "signature_status": "not_present",
         **monthly_form(elevator.company_id),

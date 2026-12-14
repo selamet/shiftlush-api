@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import time
 from typing import Any
 
 import pytest
@@ -17,6 +17,7 @@ from apps.maintenance.models import (
     VisitStatus,
 )
 from core.context import company_context
+from core.scheduling import local_today
 from tests.test_maintenance_visits import visit_fixture  # noqa: F401
 
 BEFORE = ("maintenance", "0007_visit_form_fields")
@@ -29,7 +30,7 @@ def make_visit(company, owner, elevator, contract, **extra: Any) -> MaintenanceV
         elevator=elevator,
         contract=contract,
         technician=owner,
-        visit_date=date.today(),
+        visit_date=local_today(),
         status=VisitStatus.COMPLETED,
         **extra,
     )
@@ -123,7 +124,7 @@ def test_backfill_labels_legacy_answers(visit_fixture):  # noqa: F811
             elevator_id=elevator.id,
             contract_id=contract.id,
             technician_id=owner.id,
-            visit_date=date.today(),
+            visit_date=local_today(),
             status="completed",
         )
         item_model.objects.create(

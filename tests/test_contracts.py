@@ -7,7 +7,7 @@ user can act on rather than as an integrity error.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 import pytest
 from django.db import IntegrityError, transaction
@@ -22,9 +22,10 @@ from apps.properties.models import Building, BuildingType
 from apps.users.models import Role, User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context, system_context
+from core.scheduling import local_today
 
 PASSWORD = "correct-horse-battery"
-TODAY = date.today()
+TODAY = local_today()
 
 
 def api_for(user: User) -> APIClient:

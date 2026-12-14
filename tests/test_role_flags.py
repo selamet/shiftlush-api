@@ -10,7 +10,7 @@ seed key (`user.role`) is empty and only the flags can be what decides.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -30,10 +30,11 @@ from apps.users.services import issue_tokens
 from core.context import company_context, system_context
 from core.error_codes import ErrorCode
 from core.permission_catalogue import READ, WRITE
+from core.scheduling import local_today
 from tests.test_faults import PASSWORD, Shop, told
 from tests.visit_forms import monthly_form
 
-TODAY = date.today()
+TODAY = local_today()
 
 #: What a field worker reads and does, short of the attachment write the
 #: own-work carve-out stands in for.

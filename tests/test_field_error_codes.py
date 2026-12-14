@@ -10,7 +10,7 @@ start date. These pin the wire format for the three rules that did that.
 from __future__ import annotations
 
 import ast
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -24,9 +24,10 @@ from apps.users.models import User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 
 PASSWORD = "correct-horse-battery"
-TODAY = date.today()
+TODAY = local_today()
 
 
 def api_for(user: User) -> APIClient:

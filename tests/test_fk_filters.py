@@ -10,7 +10,6 @@ tenant-scoped.
 
 from __future__ import annotations
 
-from datetime import date
 from uuid import uuid4
 
 from django.urls import reverse
@@ -19,6 +18,7 @@ from rest_framework.test import APIClient
 
 from apps.users.services import issue_tokens, register_company
 from core.models import CompanyOwnedModel
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 from tests.test_pagination_ordering import _routed_views
 from tests.visit_forms import monthly_form
@@ -44,7 +44,7 @@ class TestTheFiltersWork:
                 "elevator": str(elevator.id),
                 "contract": str(contract.id),
                 "technician": str(owner.id),
-                "visit_date": str(date.today()),
+                "visit_date": str(local_today()),
                 "status": "completed",
                 "signature_status": "not_present",
                 **monthly_form(elevator.company_id),

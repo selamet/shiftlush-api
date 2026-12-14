@@ -13,7 +13,7 @@ until the guard found it, and this is the test that would catch it coming back.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import ClassVar
 
 import pytest
@@ -32,11 +32,12 @@ from apps.properties.models import Building, BuildingType
 from apps.users.models import User
 from apps.users.services import issue_tokens, register_company
 from core.context import company_context
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 
 PASSWORD = "correct-horse-battery"
 visit_fixture = test_maintenance_visits.visit_fixture
-TODAY = date.today()
+TODAY = local_today()
 
 
 class BuildingWithCustomerName(serializers.ModelSerializer[Building]):

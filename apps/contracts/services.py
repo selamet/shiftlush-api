@@ -88,7 +88,7 @@ def add_elevators(
             contract=contract,
             elevator=elevator,
             unit_price=unit_price,
-            added_at=date.today(),
+            added_at=local_today(),
         )
         if elevator.status == ElevatorStatus.UNCONTRACTED:
             elevator.status = ElevatorStatus.ACTIVE
@@ -108,7 +108,7 @@ def remove_elevator(*, contract: Contract, elevator_id: str) -> None:
     if line is None:
         raise BusinessRuleError(ErrorCode.NOT_FOUND)
 
-    line.removed_at = date.today()
+    line.removed_at = local_today()
     line.save(update_fields=["removed_at", "updated_at"])
     release_elevator(line.elevator)
 

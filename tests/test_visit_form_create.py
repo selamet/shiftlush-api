@@ -9,7 +9,7 @@ an office edit made while the phone was offline never refuses the visit.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any
 
 from django.db import connection
@@ -31,6 +31,7 @@ from apps.maintenance.templates import cumulative_items
 from apps.users.models import Role, User
 from core.context import company_context
 from core.error_codes import ErrorCode
+from core.scheduling import local_today
 from tests import test_maintenance_visits
 from tests.test_checklist_template import add_item, make_company
 from tests.test_maintenance_technician import api_for, make_user
@@ -73,7 +74,7 @@ def form_body(
         "elevator": str(elevator.id),
         "contract": str(contract.id),
         "technician": str(technician.id),
-        "visit_date": str(date.today()),
+        "visit_date": str(local_today()),
         "status": VisitStatus.COMPLETED,
         "signature_status": "not_present",
         "technician_signature_status": "signed",
