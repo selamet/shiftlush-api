@@ -12710,6 +12710,9 @@ components:
           type: boolean
           readOnly: true
         drive_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriveTypeEnum'
           readOnly: true
         archived_at:
           type: string
@@ -17928,6 +17931,9 @@ components:
           type: boolean
           readOnly: true
         drive_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/DriveTypeEnum'
           readOnly: true
       required:
       - category

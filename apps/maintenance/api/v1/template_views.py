@@ -25,7 +25,16 @@ from core.requests import authenticated_company_id
 from core.scheduling import local_today
 
 
+def _drive_types_field() -> serializers.ListField:
+    """F5: typed in the contract as a list of drive types, not as free JSON."""
+    return serializers.ListField(
+        child=serializers.ChoiceField(choices=DriveType.choices), read_only=True
+    )
+
+
 class TemplateItemSerializer(serializers.ModelSerializer[ChecklistTemplateItem]):
+    drive_types = _drive_types_field()
+
     class Meta:
         model = ChecklistTemplateItem
         fields = ["id", "label", "order", "category", "requires_note", "drive_types"]
@@ -140,6 +149,8 @@ class PeriodPatchSerializer(serializers.Serializer[Any]):
 
 
 class ItemEditSerializer(serializers.ModelSerializer[ChecklistTemplateItem]):
+    drive_types = _drive_types_field()
+
     class Meta:
         model = ChecklistTemplateItem
         fields = [
