@@ -701,7 +701,8 @@ carried as compatibility shims nobody will ever remove.
     Collections: new `visit`, `fault`. Ledger settings: new
     `field_collection_limit`; `PATCH` changes only the fields sent.
   - Customers' `accounts` balances are shown to technicians too.
-  - New permission resources `field_collection` and `ledger_handover`.
+  - New permission resources `field_collection` and `ledger_handover`, granted
+    to the seeded roles of firms that existed before (migration 0010).
 
 - **The firm's maintenance form and every answer by its label** (GH-169).
   - `GET /maintenance/checklist-template/` returns the firm's template (`id`,
