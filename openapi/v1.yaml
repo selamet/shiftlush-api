@@ -6543,6 +6543,7 @@ paths:
           - invoice_drafts_ready
           - maintenance_overdue
           - monthly_reports_ready
+          - stock_critical
           - visit_assigned
           - visit_attention
         description: |-
@@ -6565,6 +6566,7 @@ paths:
           * `invoice_drafts_ready` - Invoice drafts ready
           * `monthly_reports_ready` - Monthly reports ready
           * `visit_attention` - Visit recorded with attention answers
+          * `stock_critical` - Part at its critical level
       - name: ordering
         required: false
         in: query
@@ -8152,6 +8154,699 @@ paths:
               schema:
                 $ref: '#/components/schemas/RepairQuoteRead'
           description: ''
+  /api/v1/stock/adjustments/:
+    post:
+      operationId: stock_adjustments_create
+      description: 'A correction with a reason: broken, lost, found.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustmentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdjustmentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdjustmentRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovement'
+          description: ''
+  /api/v1/stock/counts/:
+    post:
+      operationId: stock_counts_create
+      description: 'A count: the store now holds what was counted. 204 when it already
+        did.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CountRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CountRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CountRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovement'
+          description: ''
+        '204':
+          description: No response body
+  /api/v1/stock/levels/:
+    get:
+      operationId: stock_levels_list
+      description: What each store holds; rows at zero are left out.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: part
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: store
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockLevelList'
+          description: ''
+  /api/v1/stock/movements/:
+    get:
+      operationId: stock_movements_list
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: part
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: store
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockMovementList'
+          description: ''
+  /api/v1/stock/part-usages/:
+    get:
+      operationId: stock_part_usages_list
+      description: Parts used on a fault or a visit. Delete takes one back into its
+        store.
+      parameters:
+      - in: query
+        name: fault
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: part
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: visit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPartUsageList'
+          description: ''
+    post:
+      operationId: stock_part_usages_create
+      description: Parts used on a fault or a visit. Delete takes one back into its
+        store.
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartUsageCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PartUsageCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PartUsageCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartUsage'
+          description: ''
+  /api/v1/stock/part-usages/{id}/:
+    get:
+      operationId: stock_part_usages_retrieve
+      description: Parts used on a fault or a visit. Delete takes one back into its
+        store.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this part usage.
+        required: true
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartUsage'
+          description: ''
+    delete:
+      operationId: stock_part_usages_destroy
+      description: Parts used on a fault or a visit. Delete takes one back into its
+        store.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this part usage.
+        required: true
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/stock/parts/:
+    get:
+      operationId: stock_parts_list
+      description: 'The part catalogue. A part is never deleted: it is made inactive.'
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPartList'
+          description: ''
+    post:
+      operationId: stock_parts_create
+      description: 'The part catalogue. A part is never deleted: it is made inactive.'
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PartRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PartRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Part'
+          description: ''
+  /api/v1/stock/parts/{id}/:
+    get:
+      operationId: stock_parts_retrieve
+      description: 'The part catalogue. A part is never deleted: it is made inactive.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this part.
+        required: true
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Part'
+          description: ''
+    patch:
+      operationId: stock_parts_partial_update
+      description: 'The part catalogue. A part is never deleted: it is made inactive.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this part.
+        required: true
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPartRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPartRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPartRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Part'
+          description: ''
+  /api/v1/stock/purchases/:
+    get:
+      operationId: stock_purchases_list
+      description: Parts bought from a supplier, owed on the supplier's account (F0).
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseList'
+          description: ''
+    post:
+      operationId: stock_purchases_create
+      description: Parts bought from a supplier, owed on the supplier's account (F0).
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+          description: ''
+  /api/v1/stock/purchases/{id}/:
+    get:
+      operationId: stock_purchases_retrieve
+      description: Parts bought from a supplier, owed on the supplier's account (F0).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase.
+        required: true
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+          description: ''
+  /api/v1/stock/purchases/{id}/cancel/:
+    post:
+      operationId: stock_purchases_cancel_create
+      description: Parts bought from a supplier, owed on the supplier's account (F0).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase.
+        required: true
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Purchase'
+          description: ''
+  /api/v1/stock/report/:
+    get:
+      operationId: stock_report_retrieve
+      description: |-
+        Every active part: on hand per store and in all, value at cost, and
+        whether it is at or below its critical level.
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+          description: ''
+  /api/v1/stock/stores/:
+    get:
+      operationId: stock_stores_list
+      description: The main store, made when first listed, and one van per technician.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStoreList'
+          description: ''
+    post:
+      operationId: stock_stores_create
+      description: The main store, made when first listed, and one van per technician.
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VanCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VanCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VanCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+          description: ''
+  /api/v1/stock/stores/{id}/:
+    get:
+      operationId: stock_stores_retrieve
+      description: The main store, made when first listed, and one van per technician.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this store.
+        required: true
+      tags:
+      - stock
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+          description: ''
+    patch:
+      operationId: stock_stores_partial_update
+      description: The main store, made when first listed, and one van per technician.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this store.
+        required: true
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStoreRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStoreRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStoreRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Store'
+          description: ''
+  /api/v1/stock/transfers/:
+    post:
+      operationId: stock_transfers_create
+      description: 'Parts from one store to another: loading a van, or taking parts
+        back.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - stock
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockMovement'
+          description: ''
   /api/v1/users/:
     get:
       operationId: users_list
@@ -8563,6 +9258,36 @@ components:
           nullable: true
       required:
       - elevator_ids
+    AdjustmentRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        part:
+          type: string
+          format: uuid
+          description: The part.
+        store:
+          type: string
+          format: uuid
+          description: The store.
+        note:
+          type: string
+          minLength: 1
+          description: 'Why: broken, lost, found.'
+          maxLength: 300
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: 'Signed: positive adds, negative removes.'
+      required:
+      - note
+      - part
+      - quantity
+      - store
     ApplyRequest:
       type: object
       properties:
@@ -10023,6 +10748,33 @@ components:
         * `down_collective` - Down collective
         * `full_collective` - Full collective
         * `group_control` - Group control
+    CountRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        part:
+          type: string
+          format: uuid
+          description: The part.
+        store:
+          type: string
+          format: uuid
+          description: The store.
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        counted:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - counted
+      - part
+      - store
     CurrentContract:
       type: object
       description: |-
@@ -13438,6 +14190,7 @@ components:
       - transfer
       - opening
       - reversal
+      - purchase
       type: string
       description: |-
         * `invoice` - Invoice
@@ -13448,6 +14201,7 @@ components:
         * `transfer` - Transfer
         * `opening` - Opening balance
         * `reversal` - Reversal
+        * `purchase` - Purchase
     Neighborhood:
       type: object
       properties:
@@ -13625,6 +14379,7 @@ components:
       - invoice_drafts_ready
       - monthly_reports_ready
       - visit_attention
+      - stock_critical
       type: string
       description: |-
         * `contract_renewal_due` - Contract renewal due
@@ -13646,6 +14401,7 @@ components:
         * `invoice_drafts_ready` - Invoice drafts ready
         * `monthly_reports_ready` - Monthly reports ready
         * `visit_attention` - Visit recorded with attention answers
+        * `stock_critical` - Part at its critical level
     NotificationPreference:
       type: object
       properties:
@@ -14547,6 +15303,66 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedPartList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Part'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedPartUsageList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartUsage'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedPaymentOutReadList:
       type: object
       required:
@@ -14817,6 +15633,36 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedPurchaseList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Purchase'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedRepairQuoteReadList:
       type: object
       required:
@@ -14827,6 +15673,96 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RepairQuoteRead'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedStockLevelList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockLevel'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedStockMovementList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedStoreList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Store'
         pagination:
           type: object
           required:
@@ -14937,6 +15873,229 @@ components:
             total_pages:
               type: integer
               example: 14
+    Part:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          maxLength: 40
+        name:
+          type: string
+          maxLength: 200
+        unit:
+          $ref: '#/components/schemas/PartUnit'
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        critical_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        is_active:
+          type: boolean
+        notes:
+          type: string
+        on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Across every store.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - created_at
+      - id
+      - name
+      - on_hand
+    PartRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        unit:
+          $ref: '#/components/schemas/PartUnit'
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        critical_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        is_active:
+          type: boolean
+        notes:
+          type: string
+      required:
+      - code
+      - name
+    PartUnit:
+      enum:
+      - piece
+      - metre
+      - kilogram
+      - litre
+      - set
+      type: string
+      description: |-
+        * `piece` - Piece
+        * `metre` - Metre
+        * `kilogram` - Kilogram
+        * `litre` - Litre
+        * `set` - Set
+    PartUsage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        part:
+          type: string
+          format: uuid
+          readOnly: true
+        part_code:
+          type: string
+          readOnly: true
+        part_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        store:
+          type: string
+          format: uuid
+          readOnly: true
+        store_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        fault:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        visit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        created_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by_name
+      - fault
+      - id
+      - note
+      - part
+      - part_code
+      - part_name
+      - quantity
+      - store
+      - store_name
+      - unit
+      - unit_price
+      - visit
+    PartUsageCreateRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        part:
+          type: string
+          format: uuid
+          description: The part used.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        fault:
+          type: string
+          format: uuid
+          description: The fault it was used on; or give `visit`.
+        visit:
+          type: string
+          format: uuid
+          description: The visit it was used on; or give `fault`.
+        store:
+          type: string
+          format: uuid
+          description: Out of which store. Your van, else the main store.
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+      required:
+      - part
+      - quantity
     PasswordChangeRequest:
       type: object
       description: |-
@@ -15669,6 +16828,46 @@ components:
         description:
           type: string
           minLength: 1
+    PatchedPartRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        unit:
+          $ref: '#/components/schemas/PartUnit'
+        sale_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        critical_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        is_active:
+          type: boolean
+        notes:
+          type: string
     PatchedPeriodPatchRequest:
       type: object
       properties:
@@ -15731,6 +16930,15 @@ components:
           nullable: true
         notes:
           type: string
+    PatchedStoreRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        is_active:
+          type: boolean
     PatchedSupplierWriteRequest:
       type: object
       description: |-
@@ -17033,6 +18241,179 @@ components:
           description: Leave empty. A form that fills this in is treated as automated.
       required:
       - reporter_phone
+    Purchase:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        account:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        store:
+          type: string
+          format: uuid
+          readOnly: true
+        store_name:
+          type: string
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        document_no:
+          type: string
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        net_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        vat_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseLine'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - account
+      - cancelled_at
+      - created_at
+      - date
+      - document_no
+      - id
+      - lines
+      - net_total
+      - note
+      - store
+      - store_name
+      - supplier_name
+      - total
+      - vat_total
+    PurchaseCreateRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        account:
+          type: string
+          format: uuid
+          description: The supplier's account the purchase is owed on.
+        store:
+          type: string
+          format: uuid
+          description: Where the parts go. The main store when omitted.
+        date:
+          type: string
+          format: date
+        document_no:
+          type: string
+          default: ''
+          maxLength: 60
+        note:
+          type: string
+          default: ''
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseLineInputRequest'
+      required:
+      - account
+      - date
+      - lines
+    PurchaseLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        part:
+          type: string
+          format: uuid
+          readOnly: true
+        part_code:
+          type: string
+          readOnly: true
+        part_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - id
+      - part
+      - part_code
+      - part_name
+      - quantity
+      - unit_cost
+      - vat_rate
+    PurchaseLineInputRequest:
+      type: object
+      properties:
+        part:
+          type: string
+          format: uuid
+          description: The part.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Net of VAT.
+        vat_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          description: The part's own rate when omitted.
+      required:
+      - part
+      - quantity
+      - unit_cost
     QrSvg:
       type: object
       properties:
@@ -17327,6 +18708,23 @@ components:
           nullable: true
         notes:
           type: string
+    Report:
+      type: object
+      properties:
+        total_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+        critical_count:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportRow'
+      required:
+      - critical_count
+      - rows
+      - total_value
     ReportPreviewRequest:
       type: object
       description: |-
@@ -17347,6 +18745,70 @@ components:
       required:
       - customer
       - period
+    ReportRow:
+      type: object
+      properties:
+        part:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        cost_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        critical_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          nullable: true
+        critical:
+          type: boolean
+        stores:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportStore'
+      required:
+      - code
+      - cost_price
+      - critical
+      - critical_level
+      - name
+      - part
+      - quantity
+      - stores
+      - unit
+      - value
+    ReportStore:
+      type: object
+      properties:
+        store:
+          type: string
+          format: uuid
+        store_name:
+          type: string
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - quantity
+      - store
+      - store_name
     ResolveRequest:
       type: object
       properties:
@@ -17786,6 +19248,183 @@ components:
           description: Each address the statement was sent to.
       required:
       - recipients
+    StockLevel:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        part:
+          type: string
+          format: uuid
+          readOnly: true
+        part_code:
+          type: string
+          readOnly: true
+        part_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        store:
+          type: string
+          format: uuid
+          readOnly: true
+        store_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - id
+      - part
+      - part_code
+      - part_name
+      - quantity
+      - store
+      - store_name
+      - unit
+    StockMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        part:
+          type: string
+          format: uuid
+          readOnly: true
+        part_name:
+          type: string
+          readOnly: true
+        store:
+          type: string
+          format: uuid
+          readOnly: true
+        store_name:
+          type: string
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/StockMovementKindEnum'
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        purchase:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        usage:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        transfer_ref:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - date
+      - id
+      - kind
+      - note
+      - part
+      - part_name
+      - purchase
+      - quantity
+      - store
+      - store_name
+      - transfer_ref
+      - unit_cost
+      - usage
+    StockMovementKindEnum:
+      enum:
+      - purchase
+      - purchase_cancel
+      - transfer_in
+      - transfer_out
+      - use
+      - use_return
+      - adjustment
+      - count
+      type: string
+      description: |-
+        * `purchase` - Purchase
+        * `purchase_cancel` - Purchase cancelled
+        * `transfer_in` - Transfer in
+        * `transfer_out` - Transfer out
+        * `use` - Used on a job
+        * `use_return` - Use taken back
+        * `adjustment` - Adjustment
+        * `count` - Count
+    Store:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/StoreKindEnum'
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        technician:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        technician_name:
+          type: string
+          nullable: true
+          readOnly: true
+        is_active:
+          type: boolean
+      required:
+      - id
+      - kind
+      - name
+      - technician
+      - technician_name
+    StoreKindEnum:
+      enum:
+      - main
+      - van
+      type: string
+      description: |-
+        * `main` - Main store
+        * `van` - Technician's van
     SupplierRead:
       type: object
       properties:
@@ -18112,6 +19751,38 @@ components:
       - note
       - to_account
       - to_cash
+    TransferRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        part:
+          type: string
+          format: uuid
+          description: The part.
+        store:
+          type: string
+          format: uuid
+          description: The store.
+        note:
+          type: string
+          default: ''
+          maxLength: 300
+        target:
+          type: string
+          format: uuid
+          description: Where the parts go.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - part
+      - quantity
+      - store
+      - target
     UnmatchedEnum:
       enum:
       - province
@@ -18312,6 +19983,23 @@ components:
       required:
       - first_name
       - last_name
+    VanCreateRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        technician:
+          type: string
+          format: uuid
+          description: Whose van.
+        name:
+          type: string
+          default: ''
+          maxLength: 120
+      required:
+      - technician
     VatStatusEnum:
       enum:
       - applied
@@ -18404,6 +20092,8 @@ components:
       - STATUS_NOT_USER_SELECTABLE
       - CURRENCY_MISMATCH
       - PERIOD_CLOSED
+      - STOCK_INSUFFICIENT
+      - PART_USE_CLOSED
       - ALREADY_REVERSED
       - LINK_ALREADY_REVOKED
       - INVOICE_HAS_COLLECTIONS
@@ -18498,6 +20188,8 @@ components:
         * `STATUS_NOT_USER_SELECTABLE` - This status is assigned by the system
         * `CURRENCY_MISMATCH` - The amount's currency differs from its account's or its cash account's
         * `PERIOD_CLOSED` - The date falls in a period the firm has closed
+        * `STOCK_INSUFFICIENT` - The store does not hold that many of this part
+        * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job
         * `ALREADY_REVERSED` - This document has already been cancelled
         * `LINK_ALREADY_REVOKED` - This document link has already been revoked
         * `INVOICE_HAS_COLLECTIONS` - Collections are applied to this invoice; cancel them first

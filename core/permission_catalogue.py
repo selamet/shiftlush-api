@@ -305,6 +305,24 @@ _RESOURCES: list[Resource] = [
         write={OWNER, ADMIN, OPS, TECH},
         scopable=True,
     ),
+    # F4: the part catalogue, the stores, purchases, transfers, counts and the
+    # stock report. Everybody reads it (a technician sees what is in their
+    # van); the office and the accountant (purchases owe a supplier) write.
+    _resource(
+        "stock",
+        "work",
+        read={OWNER, ADMIN, OPS, TECH, ACCT},
+        write={OWNER, ADMIN, OPS, ACCT},
+    ),
+    # F4: parts used on a fault or visit. Taking one back is delete.
+    _resource(
+        "part_usage",
+        "work",
+        read={OWNER, ADMIN, OPS, TECH, ACCT},
+        write={OWNER, ADMIN, OPS, TECH},
+        delete=True,
+        scopable=True,
+    ),
     # Who receives which notification, matching today's hard-wired recipients.
     # contracts/tasks.py
     _notify("notify_contract", "customers", {OWNER, ADMIN}),
@@ -318,6 +336,8 @@ _RESOURCES: list[Resource] = [
     _notify("notify_billing", "money", {OWNER, ADMIN, ACCT}),
     # maintenance/tasks.py
     _notify("notify_plan", "work", {OWNER, ADMIN, OPS}),
+    # stock/services.py (F4)
+    _notify("notify_stock", "work", {OWNER, ADMIN, OPS}),
 ]
 
 CATALOGUE: dict[str, Resource] = {r.key: r for r in _RESOURCES}

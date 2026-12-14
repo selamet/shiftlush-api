@@ -253,6 +253,8 @@ NOTIFICATION_SUBJECT_SCREENS = {
     "billing": "billing",
     # The monthly customer reports (SL-176), listed per customer.
     "reports": "reports",
+    # F4: a part at its critical level opens the stock screen.
+    "part": "stock",
 }
 
 

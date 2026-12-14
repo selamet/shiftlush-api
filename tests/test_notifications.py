@@ -84,6 +84,13 @@ SAMPLE_DATA: dict[str, dict[str, object]] = {
         "count": 7,
         "items": ["Kabin aydınlatması", "Kat butonu"],
     },
+    NotificationKind.STOCK_CRITICAL: {
+        "part_code": "KP-01",
+        "part_name": "Kapı paleti",
+        "quantity": "2.00",
+        "critical_level": "5.00",
+        "unit": "piece",
+    },
     NotificationKind.FAULT_REPORTED: {
         "reference": "K7M2QX",
         "elevator_name": "A Blok",
@@ -205,6 +212,8 @@ SUBJECT_OF = {
     if kind == NotificationKind.INVOICE_DRAFTS_READY
     else ("reports", CONTRACT_ID)
     if kind == NotificationKind.MONTHLY_REPORTS_READY
+    else ("part", CONTRACT_ID)
+    if kind == NotificationKind.STOCK_CRITICAL
     else ("contract", CONTRACT_ID)
     for kind in NotificationKind.values
 }

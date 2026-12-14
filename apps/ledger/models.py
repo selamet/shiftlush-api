@@ -38,6 +38,8 @@ class MovementSource(models.TextChoices):
     TRANSFER = "transfer", "Transfer"
     OPENING = "opening", "Opening balance"
     REVERSAL = "reversal", "Reversal"
+    #: F4: parts bought from a supplier, owed on the supplier's account.
+    PURCHASE = "purchase", "Purchase"
 
 
 class Direction(models.TextChoices):
