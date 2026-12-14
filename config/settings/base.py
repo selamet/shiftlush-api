@@ -54,8 +54,8 @@ INSTALLED_APPS = [
     "apps.reports",
     "apps.ledger",
     "apps.sharing",
-    "apps.onboarding",
     "apps.notifications",
+    "apps.onboarding",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
     "apps.audit",
@@ -495,8 +495,8 @@ SPECTACULAR_SETTINGS = {
     "ENUM_NAME_OVERRIDES": {
         "UserRole": "apps.users.models.Role.choices",
         "DriveTypeEnum": "apps.elevators.models.DriveType.choices",
-        "ImportKind": "apps.onboarding.importer.KINDS",
         "QuoteStatus": "apps.quotes.models.QuoteStatus.choices",
+        "ImportKind": "apps.onboarding.importer.KINDS",
         "QuoteDecisionChannel": "apps.quotes.models.QuoteDecisionChannel.choices",
         "PaymentMethod": "apps.ledger.models.PaymentMethod.choices",
         "ContactRole": "apps.customers.models.ContactRole.choices",
