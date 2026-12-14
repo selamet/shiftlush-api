@@ -685,6 +685,20 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **F4: stock and parts** (#144).
+  - New `/stock/` endpoints: the part catalogue, the main store and one van
+    per technician, levels, movements, transfers, adjustments, counts,
+    purchases (with cancel) and a stock report valued at cost.
+  - A purchase is owed to the supplier's account (new movement source
+    `purchase`).
+  - `/stock/part-usages/`: parts used on a fault or visit, out of the user's
+    van else the main store; on an open fault they set its `parts_amount`.
+    `409 PART_USE_CLOSED` once the fault is closed or cancelled.
+  - `409 STOCK_INSUFFICIENT` for a transfer or adjustment the store cannot
+    cover.
+  - New notification `stock_critical` (resource `notify_stock`); new
+    permission resources `stock` and `part_usage`.
+
 - **F5: configurable checklists** (#145).
   - Template items gain `category`, `requires_note` and `drive_types` (empty
     for every lift), returned by the template and editable through the item

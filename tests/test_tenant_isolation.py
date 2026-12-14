@@ -65,6 +65,8 @@ from apps.properties.models import Building, BuildingType, Complex
 from apps.quotes.models import RepairQuote
 from apps.reports.models import CustomerReport
 from apps.sharing import services as sharing
+from apps.stock import services as stock
+from apps.stock.models import Part
 from apps.users import services
 from apps.users.models import Invitation, Role, User, UserCustomer
 from core.context import company_context, system_context
@@ -480,6 +482,17 @@ def _build_firm(letter: str, seed: int) -> Firm:
             note="",
             by=owner,
         )
+        # F4: a part bought into the main store and one used on the fault.
+        part = Part.objects.create(company=company, code=f"P-{letter}", name="Palet")
+        store = stock.main_store(company.id, by=owner)
+        purchase = stock.record_purchase(
+            account=supplier_account,
+            store=store,
+            date=TODAY,
+            lines=[stock.LineInput(part=part, quantity=Decimal("3"), unit_cost=Decimal("10"))],
+            by=owner,
+        )
+        usage = stock.use_part(part=part, quantity=Decimal("1"), fault=fault, by=owner)
 
     return Firm(
         company=company,
@@ -514,6 +527,10 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "ledger-manual-entry": manual_entry,
             "ledger-transfer": transfer,
             "ledger-opening": opening,
+            "stock-part": part,
+            "stock-store": store,
+            "stock-purchase": purchase,
+            "part-usage": usage,
         },
     )
 
@@ -736,15 +753,15 @@ class TestRoutesWithoutADetailView:
 
         # Both firms hold the same documents, so a leak would double every sum.
         # Ours alone: the customer paid 100 and was charged 25, the supplier
-        # was paid 40.
+        # was paid 40 and is owed 36 for parts (F4: 30 net plus 6 VAT).
         totals = client.get(reverse("ledger-account-list")).data["totals"]
-        assert totals == {"receivables": "40.00", "payables": "75.00", "net": "-35.00"}
+        assert totals == {"receivables": "4.00", "payables": "75.00", "net": "-71.00"}
         (summary,) = client.get(reverse("ledger-finance-summary")).data["currencies"]
         assert {row["name"] for row in summary["cash_accounts"]} == {"Merkez kasa", "Bank"}
         their_bank = str(theirs.records["ledger-cash-account"].pk)
         assert their_bank not in {str(row["id"]) for row in summary["cash_accounts"]}
         assert (summary["money_in"], summary["money_out"]) == ("100.00", "40.00")
-        assert (summary["receivables"], summary["payables"]) == ("40.00", "75.00")
+        assert (summary["receivables"], summary["payables"]) == ("4.00", "75.00")
 
         # The closed-through date is a singleton: it can only be our own.
         client.patch(reverse("ledger-settings"), {"closed_through": str(TODAY)}, format="json")
@@ -1178,6 +1195,14 @@ class TestEveryModelIsScoped:
             "ledger.Transfer",
             # Over HTTP in the sweep above, and in tests/test_document_links.py.
             "sharing.DocumentLink",
+            # F4: over HTTP in the sweep above, and in tests/test_stock.py.
+            "stock.Part",
+            "stock.PartUsage",
+            "stock.Purchase",
+            "stock.PurchaseLine",
+            "stock.StockLevel",
+            "stock.StockMovement",
+            "stock.Store",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
             "maintenance.ChecklistPeriod",

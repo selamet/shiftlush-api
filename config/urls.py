@@ -48,6 +48,7 @@ urlpatterns = [
                 path("", include("apps.reports.api.v1.urls")),
                 path("ledger/", include("apps.ledger.api.v1.urls")),
                 path("", include("apps.sharing.api.v1.urls")),
+                path("", include("apps.stock.api.v1.urls")),
                 path("", include("apps.notifications.api.v1.urls")),
                 path("", include("apps.audit.api.v1.urls")),
             ]
