@@ -2462,14 +2462,14 @@ class TestApi:
         url = reverse("ledger-settings")
         closed = local_today() - timedelta(days=10)
 
-        assert owner.get(url).json() == {"closed_through": None}
+        assert owner.get(url).json() == {"closed_through": None, "field_collection_limit": None}
         future = owner.patch(url, {"closed_through": str(local_today() + timedelta(days=1))})
         assert future.status_code == 400
         assert error_of(future)[1] == [("closed_through", "invalid")]
 
         response = accountant.patch(url, {"closed_through": str(closed)}, format="json")
         assert response.status_code == 200, response.data
-        assert response.json() == {"closed_through": str(closed)}
+        assert response.json() == {"closed_through": str(closed), "field_collection_limit": None}
         # Who closed the books, and to what, is on the audit trail.
         (entry,) = [
             row
@@ -2505,7 +2505,8 @@ class TestApi:
             == 201
         )
         assert owner.patch(url, {"closed_through": None}, format="json").json() == {
-            "closed_through": None
+            "closed_through": None,
+            "field_collection_limit": None,
         }
 
     def test_the_summary_shows_an_inactive_bank_that_holds_money(self, books):
@@ -3359,7 +3360,8 @@ class TestAccountsPerCurrency:
         UserCustomer.objects.create(
             company=books.company, user=tech, customer=books.customer, assigned_by=books.owner
         )
-        assert "accounts" not in api_for(tech).get(url).json()
+        # Since F1 the technician collects at the door and sees every account.
+        assert len(api_for(tech).get(url).json()["accounts"]) == 2
 
         client = api_for(books.owner)
         client.get(reverse("customer-list"))
