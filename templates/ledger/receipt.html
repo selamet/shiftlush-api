@@ -1,0 +1,49 @@
+{% load email_format %}{% comment %}
+A collection receipt (tahsilat makbuzu), F1. Half an A4 is enough: who paid,
+how much, how, and who took it. Numbered per firm; a cancelled one says so.
+{% endcomment %}<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <style>
+      @page { size: A5 landscape; margin: 12mm 14mm; }
+      body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; font-size: 10pt; color: #16171c; }
+      h1 { font-size: 15pt; margin: 0 0 2mm 0; }
+      .muted { color: #5a5f6b; }
+      .parties { width: 100%; margin: 5mm 0; border-collapse: collapse; }
+      .parties td { vertical-align: top; width: 50%; padding: 0; }
+      .amount { font-size: 18pt; font-weight: bold; margin: 4mm 0 1mm 0; }
+      table.facts { border-collapse: collapse; margin-top: 3mm; }
+      table.facts td { padding: 1.2mm 4mm 1.2mm 0; vertical-align: top; }
+      .banner { border: 1pt solid #b42318; color: #b42318; padding: 2mm 3mm; margin-bottom: 3mm; }
+      .sign { width: 100%; margin-top: 10mm; border-collapse: collapse; }
+      .sign td { width: 50%; padding: 0 4mm 0 0; vertical-align: top; }
+      .line { border-top: 0.75pt solid #16171c; margin-top: 10mm; padding-top: 1mm; font-size: 9pt; }
+    </style>
+  </head>
+  <body>
+    {% if collection.cancelled_at %}<div class="banner">Bu makbuz iptal edildi: {{ collection.cancelled_at|tr_date }}</div>{% endif %}
+    <h1>Tahsilat makbuzu {{ collection.number }}</h1>
+    <div class="muted">Tarih: {{ collection.date|tr_date }}</div>
+    <table class="parties">
+      <tr>
+        <td><strong>{{ company.display_name }}</strong><br>{{ company.legal_name }}{% if company.phone %}<br>{{ company.phone }}{% endif %}</td>
+        <td>Ödeyen<br><strong>{{ collection.account.name }}</strong></td>
+      </tr>
+    </table>
+    <div class="amount">{{ collection.amount|tr_decimal }} {{ collection.account.currency }}</div>
+    <div class="muted">{% if collection.method == "cash" %}Nakit{% elif collection.method == "transfer" %}Havale / EFT{% else %}Kredi kartı{% endif %} ile tahsil edilmiştir.</div>
+    <table class="facts">
+      {% if collection.visit %}<tr><td class="muted">Bakım</td><td>{{ collection.visit.elevator.name }} · {{ collection.visit.elevator.building.name }}</td></tr>{% endif %}
+      {% if collection.fault %}<tr><td class="muted">Arıza</td><td>{{ collection.fault.elevator.name }} · {{ collection.fault.elevator.building.name }}</td></tr>{% endif %}
+      {% for application in applications %}<tr><td class="muted">{% if forloop.first %}Mahsup{% endif %}</td><td>Fatura {{ application.invoice.invoice_number }} · {{ application.amount|tr_decimal }} {{ collection.account.currency }}</td></tr>{% endfor %}
+      {% if collection.note %}<tr><td class="muted">Not</td><td>{{ collection.note }}</td></tr>{% endif %}
+    </table>
+    <table class="sign">
+      <tr>
+        <td><div class="line">Teslim alan: {{ collector }}</div></td>
+        <td><div class="line">Ödeyen</div></td>
+      </tr>
+    </table>
+  </body>
+</html>

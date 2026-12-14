@@ -135,10 +135,15 @@ def holders(company_id: Any, resource: str, action: str) -> QuerySet[User]:
 def may_see_balances(user: Any) -> bool:
     """Whether a customer's ledger balance is shown to this user.
 
-    Whoever reads the ledger, and whoever records money against a customer
-    (operations, "balances only, the customer page"); not the technician.
+    Whoever reads the ledger, and whoever records money against a customer:
+    operations ("balances only, the customer page") and, since F1, the
+    technician who collects at the door and has to say what is owed.
     """
-    return may(user, "ledger", READ) or may(user, "ledger_document", WRITE)
+    return (
+        may(user, "ledger", READ)
+        or may(user, "ledger_document", WRITE)
+        or may(user, "field_collection", WRITE)
+    )
 
 
 class RolePermission(permissions.BasePermission):

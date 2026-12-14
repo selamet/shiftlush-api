@@ -67,6 +67,7 @@ def test_scopable_is_exactly_the_narrowed_resources():
         "inspection",
         "attachment",
         "qr_label",
+        "field_collection",
     }
 
 

@@ -13,9 +13,13 @@ router.register("opening-balances", views.OpeningBalanceViewSet, basename="ledge
 router.register("cash-accounts", views.CashAccountViewSet, basename="ledger-cash-account")
 router.register("suppliers", views.SupplierViewSet, basename="ledger-supplier")
 router.register("finance", views.FinanceViewSet, basename="ledger-finance")
+router.register(
+    "field-collections", views.FieldCollectionViewSet, basename="ledger-field-collection"
+)
 
 urlpatterns = [
     # Singular, and no id: the firm's own ledger settings.
     path("settings/", views.LedgerSettingsView.as_view(), name="ledger-settings"),
+    path("handovers/", views.HandoverView.as_view(), name="ledger-handover"),
     *router.urls,
 ]

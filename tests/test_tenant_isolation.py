@@ -506,6 +506,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "ledger-cash-account": bank,
             "ledger-supplier": supplier,
             "ledger-collection": collection,
+            "ledger-field-collection": collection,
             "ledger-payment-out": payment_out,
             "ledger-manual-entry": manual_entry,
             "ledger-transfer": transfer,

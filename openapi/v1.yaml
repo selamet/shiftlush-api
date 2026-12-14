@@ -4692,6 +4692,163 @@ paths:
               schema:
                 $ref: '#/components/schemas/CollectionRead'
           description: ''
+  /api/v1/ledger/field-collections/:
+    get:
+      operationId: ledger_field_collections_list
+      description: |-
+        Money taken in the field (F1): recorded by the technician, read back by them.
+
+        A technician reads the collections they took; whoever reads the ledger
+        reads everyone's. Cancelling is the office's, at `/collections/{id}/cancel/`.
+      parameters:
+      - in: query
+        name: collected_by
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_after
+        schema:
+          type: string
+          format: date
+        description: '`date_after` / `date_before`.'
+      - in: query
+        name: date_before
+        schema:
+          type: string
+          format: date
+        description: '`date_after` / `date_before`.'
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFieldCollectionReadList'
+          description: ''
+    post:
+      operationId: ledger_field_collections_create
+      description: Record money taken from a customer; it pays their oldest invoices
+        first.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Required. The same key with the same body answers what the first
+          request did, and records nothing more.
+        required: true
+      tags:
+      - ledger
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FieldCollectionCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FieldCollectionCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FieldCollectionCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldCollectionRead'
+          description: ''
+  /api/v1/ledger/field-collections/{id}/:
+    get:
+      operationId: ledger_field_collections_retrieve
+      description: |-
+        Money taken in the field (F1): recorded by the technician, read back by them.
+
+        A technician reads the collections they took; whoever reads the ledger
+        reads everyone's. Cancelling is the office's, at `/collections/{id}/cancel/`.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldCollectionRead'
+          description: ''
+  /api/v1/ledger/field-collections/{id}/receipt/:
+    get:
+      operationId: ledger_field_collections_receipt_retrieve
+      description: The numbered receipt (makbuz) as a PDF. `503` where the renderer
+        is not installed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this collection.
+        required: true
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/ledger/field-collections/pocket/:
+    get:
+      operationId: ledger_field_collections_pocket_retrieve
+      description: What the caller holds now, and what they collected today.
+      tags:
+      - ledger
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pocket'
+          description: ''
   /api/v1/ledger/finance/summary/:
     get:
       operationId: ledger_finance_summary_retrieve
@@ -4724,6 +4881,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FinanceSummary'
+          description: ''
+  /api/v1/ledger/handovers/:
+    post:
+      operationId: ledger_handovers_create
+      description: 'The office takes a technician''s cash into a till (F1): a cash
+        transfer.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Required. The same key with the same body answers what the first
+          request did, and records nothing more.
+        required: true
+      tags:
+      - ledger
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferRead'
           description: ''
   /api/v1/ledger/manual-entries/:
     get:
@@ -5136,7 +5329,8 @@ paths:
     get:
       operationId: ledger_settings_retrieve
       description: |-
-        The ledger's settings for the firm: the closed-through date.
+        The ledger's settings for the firm: the closed-through date, and the
+        most one field collection may be (F1).
 
         A singleton with no id, like `/company`: the only firm a request can
         address is its own. Owner and accountant.
@@ -5153,11 +5347,7 @@ paths:
           description: ''
     patch:
       operationId: ledger_settings_partial_update
-      description: |-
-        The ledger's settings for the firm: the closed-through date.
-
-        A singleton with no id, like `/company`: the only firm a request can
-        address is its own. Owner and accountant.
+      description: Change what was sent; a field left out stays as it is.
       tags:
       - ledger
       requestBody:
@@ -8795,6 +8985,15 @@ components:
         is_active:
           type: boolean
           readOnly: true
+        holder:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        holder_name:
+          type: string
+          readOnly: true
+          description: Whose pocket this is (F1); blank for any other cash account.
         balance:
           type: string
           format: decimal
@@ -8809,6 +9008,8 @@ components:
       - balance
       - created_at
       - currency
+      - holder
+      - holder_name
       - iban
       - id
       - is_active
@@ -8819,10 +9020,12 @@ components:
       enum:
       - default
       - carried_over
+      - pocket
       type: string
       description: |-
         * `default` - Default till
         * `carried_over` - Carried over from M7
+        * `pocket` - Pocket
     CashAccountWriteRequest:
       type: object
       description: |-
@@ -9008,6 +9211,16 @@ components:
           items:
             $ref: '#/components/schemas/CollectionApplication'
           readOnly: true
+        visit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fault:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         cancelled_at:
           type: string
           format: date-time
@@ -9025,10 +9238,12 @@ components:
       - cash_account
       - created_at
       - date
+      - fault
       - id
       - method
       - note
       - number
+      - visit
     Company:
       type: object
       properties:
@@ -11242,6 +11457,140 @@ components:
         * `resolved` - Resolved
         * `closed` - Closed
         * `cancelled` - Cancelled
+    FieldCollectionCreateRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        customer:
+          type: string
+          format: uuid
+          description: 'Who paid. A technician: an assigned customer.'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: Above zero, to the cent; not above the firm's field limit.
+        method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethod'
+          description: |-
+            Cash goes to the collector's pocket; the rest to the default till.
+
+            * `cash` - Cash
+            * `transfer` - Transfer
+            * `card` - Card
+        note:
+          type: string
+          default: ''
+        visit:
+          type: string
+          format: uuid
+          nullable: true
+          description: The visit it was taken at.
+        fault:
+          type: string
+          format: uuid
+          nullable: true
+          description: The fault it was taken at.
+      required:
+      - amount
+      - customer
+      - method
+    FieldCollectionRead:
+      type: object
+      description: |-
+        A collection as the person who took it sees it: who paid, how much, the
+        receipt number. No ledger detail beyond that.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        number:
+          type: string
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethod'
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        note:
+          type: string
+          readOnly: true
+        visit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fault:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        cash_account:
+          type: string
+          format: uuid
+          readOnly: true
+        cash_account_name:
+          type: string
+          readOnly: true
+        collected_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        collected_by_name:
+          type: string
+          readOnly: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - cancelled_at
+      - cash_account
+      - cash_account_name
+      - collected_by
+      - collected_by_name
+      - created_at
+      - currency
+      - customer
+      - customer_name
+      - date
+      - fault
+      - id
+      - method
+      - note
+      - number
+      - visit
     FinanceCashLine:
       type: object
       properties:
@@ -11258,6 +11607,7 @@ components:
 
             * `default` - Default till
             * `carried_over` - Carried over from M7
+            * `pocket` - Pocket
           oneOf:
           - $ref: '#/components/schemas/CashAccountRole'
           - $ref: '#/components/schemas/BlankEnum'
@@ -11412,6 +11762,31 @@ components:
       - confidence
       - id
       - name
+    HandoverCreateRequest:
+      type: object
+      description: |-
+        Rejects a field the client sent that this serializer does not declare.
+
+        Copied rather than imported, as in every other app.
+      properties:
+        pocket:
+          type: string
+          format: uuid
+          description: The technician's pocket.
+        to_cash:
+          type: string
+          format: uuid
+          description: Where the cash goes. The default till when omitted.
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          description: The whole pocket when omitted.
+        note:
+          type: string
+          default: ''
+      required:
+      - pocket
     InspectionCreateRequest:
       type: object
       description: What the inspector's report says. The deadline is the server's.
@@ -12113,8 +12488,12 @@ components:
           nullable: true
           description: 'The books are closed through this day, inclusive: nothing
             can be dated on or before it. Null: nothing is closed. Not after today.'
-      required:
-      - closed_through
+        field_collection_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: 'The most one field collection may be (F1). Null: no limit.'
     LoginRequest:
       type: object
       description: |-
@@ -13545,6 +13924,36 @@ components:
             total_pages:
               type: integer
               example: 14
+    PaginatedFieldCollectionReadList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldCollectionRead'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
     PaginatedInspectionReadList:
       type: object
       required:
@@ -14784,6 +15193,12 @@ components:
           nullable: true
           description: 'The books are closed through this day, inclusive: nothing
             can be dated on or before it. Null: nothing is closed. Not after today.'
+        field_collection_limit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+          description: 'The most one field collection may be (F1). Null: no limit.'
     PatchedMaintenanceVisitWriteRequest:
       type: object
       description: |-
@@ -15349,6 +15764,33 @@ components:
         * `planned` - Planned
         * `done` - Done
         * `cancelled` - Cancelled
+    Pocket:
+      type: object
+      properties:
+        balance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+          description: What came in less what went out.
+        pocket:
+          type: string
+          format: uuid
+          nullable: true
+          description: The caller's pocket, if any.
+        today_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,2})?$
+          readOnly: true
+        today_count:
+          type: integer
+          readOnly: true
+      required:
+      - balance
+      - pocket
+      - today_count
+      - today_total
     PortalAcceptRequest:
       type: object
       description: |-

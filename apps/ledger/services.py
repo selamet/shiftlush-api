@@ -958,3 +958,14 @@ def set_closed_through(company_id: UUID, day: Date | None, *, by: User) -> Compa
             company.updated_by = by
             company.save(update_fields=["ledger_closed_through", "updated_by", "updated_at"])
     return company
+
+
+def set_field_collection_limit(company_id: UUID, limit: Decimal | None, *, by: User) -> Company:
+    """The most one field collection may be (F1); None lifts the limit."""
+    with transaction.atomic():
+        company = Company.objects.select_for_update().get(pk=company_id)
+        if company.field_collection_limit != limit:
+            company.field_collection_limit = limit
+            company.updated_by = by
+            company.save(update_fields=["field_collection_limit", "updated_by", "updated_at"])
+    return company

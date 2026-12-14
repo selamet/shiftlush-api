@@ -172,6 +172,10 @@ class CashAccountRole(models.TextChoices):
     #: Payments M7 recorded before the ledger existed ("Devir"), carried over
     #: by the data migration (apps.ledger.migration_helpers). One per currency.
     CARRIED_OVER = "carried_over", "Carried over from M7"
+    #: A person's pocket (F1): cash a technician collected in the field and has
+    #: not yet handed to the office. One per holder and currency, made on first
+    #: use by apps.ledger.services.pocket_for.
+    POCKET = "pocket", "Pocket"
 
 
 class CashAccount(CompanyOwnedModel):
@@ -188,6 +192,14 @@ class CashAccount(CompanyOwnedModel):
     #: Optional, for `bank`.
     iban = models.CharField(max_length=34, blank=True)
     is_active = models.BooleanField(default=True)
+    #: Whose pocket this is, on a `pocket` cash account only.
+    holder = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="pockets",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         db_table = "ledger_cash_account"
@@ -208,6 +220,18 @@ class CashAccount(CompanyOwnedModel):
                 fields=["company", "currency"],
                 condition=models.Q(is_deleted=False, role=CashAccountRole.CARRIED_OVER),
                 name="uq_ledger_cash_account_carried_over",
+            ),
+            # One pocket per holder and currency.
+            models.UniqueConstraint(
+                fields=["company", "holder", "currency"],
+                condition=models.Q(is_deleted=False, role=CashAccountRole.POCKET),
+                name="uq_ledger_cash_account_pocket",
+            ),
+            # A holder is a pocket's, and a pocket has one.
+            models.CheckConstraint(
+                condition=models.Q(role=CashAccountRole.POCKET, holder__isnull=False)
+                | (~models.Q(role=CashAccountRole.POCKET) & models.Q(holder__isnull=True)),
+                name="ledger_cash_account_pocket_holder",
             ),
         ]
 
@@ -383,6 +407,22 @@ class Collection(CompanyOwnedModel):
     date = models.DateField()
     note = models.TextField(blank=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    #: Where it was taken (F1): the visit or the fault the technician was at.
+    #: Both optional, shown on the receipt.
+    visit = models.ForeignKey(
+        "maintenance.MaintenanceVisit",
+        on_delete=models.PROTECT,
+        related_name="collections",
+        null=True,
+        blank=True,
+    )
+    fault = models.ForeignKey(
+        "faults.Fault",
+        on_delete=models.PROTECT,
+        related_name="collections",
+        null=True,
+        blank=True,
+    )
 
     class Meta:
         db_table = "ledger_collection"
