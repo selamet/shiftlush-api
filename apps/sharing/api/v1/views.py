@@ -6,18 +6,22 @@ expired, all alike: a stranger learns nothing from the difference.
 
 from __future__ import annotations
 
+from io import BytesIO
 from typing import Any
 
 import django_filters
+import qrcode
 from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework import mixins, status, viewsets
+from qrcode.constants import ERROR_CORRECT_M
+from qrcode.image.svg import SvgPathImage
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
@@ -32,7 +36,7 @@ from apps.sharing.api.v1.serializers import (
     PublicDocumentSerializer,
 )
 from apps.sharing.models import DocumentKind, DocumentLink
-from core.idempotency import ReplayProtectedCreate
+from core.idempotency import ReplayProtectedCreate, replay_exempt
 from core.permissions import RolePermission
 from core.requests import authenticated_user
 from core.throttling import ReportsQuota
@@ -179,3 +183,40 @@ def _public(link: DocumentLink, token: str) -> dict[str, Any]:
         "summary": record.resolution_notes,
         "rating": None,
     }
+
+
+class QrSvgRequestSerializer(serializers.Serializer[Any]):
+    text = serializers.CharField(max_length=512)
+
+
+class QrSvgSerializer(serializers.Serializer[Any]):
+    svg = serializers.CharField()
+
+
+class QrSvgView(APIView):
+    """F2: a QR code as SVG markup, for the slip a phone without Bluetooth prints.
+
+    The web has no QR encoder of its own; the API already has one. Signed-in
+    staff only, and it reads nothing: it draws what it is given.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=QrSvgRequestSerializer,
+        responses={200: QrSvgSerializer},
+        summary="Draw a QR code as SVG (printing fallback)",
+    )
+    @replay_exempt
+    def post(self, request: Request) -> Response:
+        form = QrSvgRequestSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        code = qrcode.QRCode(error_correction=ERROR_CORRECT_M, border=1)
+        code.add_data(form.validated_data["text"])
+        code.make(fit=True)
+        buffer = BytesIO()
+        code.make_image(image_factory=SvgPathImage).save(buffer)
+        svg = buffer.getvalue().decode("utf-8")
+        # The XML declaration is noise inside an HTML page.
+        svg = svg[svg.index("<svg") :]
+        return Response({"svg": svg})

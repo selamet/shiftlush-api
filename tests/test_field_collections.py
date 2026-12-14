@@ -150,6 +150,13 @@ class TestCollecting:
         refused = collect(shop, customer=str(other.pk), visit=str(visit.pk))
         assert refused.status_code == 400
         assert "visit" in str(refused.data)
+        # F2: the slip lists what was collected on this visit, and only that.
+        collect(shop)
+        url = reverse("ledger-field-collection-list")
+        on_visit = api_for(shop.tech).get(url, {"visit": str(visit.pk)}).data["results"]
+        assert [row["id"] for row in on_visit] == [response.data["id"]]
+        on_fault = api_for(shop.tech).get(url, {"fault": str(fault.pk)}).data["results"]
+        assert [row["id"] for row in on_fault] == [response.data["id"]]
 
     def test_a_technician_cannot_cancel(self, shop):
         created = collect(shop)

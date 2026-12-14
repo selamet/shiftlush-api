@@ -190,3 +190,20 @@ class TestRating:
         visit = make_visit(shop)
         with system_context(), pytest.raises(IntegrityError), transaction.atomic():
             MaintenanceVisit.unscoped.filter(pk=visit.pk).update(rating=0)
+
+
+class TestQrSvg:
+    def test_staff_get_a_qr_as_svg(self, shop):
+        response = api_for(shop.tech).post(
+            reverse("print-qr"), {"text": "https://app.example/d/abc"}, format="json"
+        )
+        assert response.status_code == 200
+        assert response.data["svg"].startswith("<svg")
+
+    def test_nobody_else_does(self, shop):
+        from rest_framework.test import APIClient
+
+        response = APIClient().post(reverse("print-qr"), {"text": "x"}, format="json")
+        assert response.status_code == 401
+        too_long = api_for(shop.tech).post(reverse("print-qr"), {"text": "x" * 513}, format="json")
+        assert too_long.status_code == 400
