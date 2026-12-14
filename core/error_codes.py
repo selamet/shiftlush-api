@@ -292,6 +292,10 @@ class ErrorCode(models.TextChoices):
         "ALREADY_REVERSED",
         "This document has already been cancelled",
     )
+    LINK_ALREADY_REVOKED = (
+        "LINK_ALREADY_REVOKED",
+        "This document link has already been revoked",
+    )
     INVOICE_HAS_COLLECTIONS = (
         "INVOICE_HAS_COLLECTIONS",
         "Collections are applied to this invoice; cancel them first",

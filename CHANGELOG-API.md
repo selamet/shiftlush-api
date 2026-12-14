@@ -685,6 +685,16 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **F3: signed documents and public links** (#143).
+  - `GET /faults/{id}/report.pdf`: the fault's A4 service report (no prices).
+  - `document-links`: `POST` (`visit` or `fault`, returns the live link or
+    makes one), `GET` list filtered by `visit`/`fault`, `POST {id}/revoke/`
+    (`409 LINK_ALREADY_REVOKED`). Permission resource `document_link`.
+  - Public, unauthenticated: `GET /public/documents/{token}/` and
+    `.../document.pdf`; 404 for unknown, revoked or expired links.
+    Throttle scope `public_document`.
+  - Visits gain `rating` (1-5) and `rating_comment`.
+
 - **Collecting in the field (F1)** (GH-141).
   - `POST /ledger/field-collections/` (Idempotency-Key): `customer`, `amount`,
     `method`, `note`, optional `visit` and `fault` (the customer's own). Cash

@@ -102,6 +102,15 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("field_collection", WRITE): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
     ("ledger_handover", READ): set(),
     ("ledger_handover", WRITE): {Role.OWNER, Role.ADMIN, Role.ACCOUNTANT},
+    # F3: public document links.
+    ("document_link", READ): {
+        Role.OWNER,
+        Role.ADMIN,
+        Role.OPERATIONS,
+        Role.TECHNICIAN,
+        Role.ACCOUNTANT,
+    },
+    ("document_link", WRITE): {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
 }
 
 

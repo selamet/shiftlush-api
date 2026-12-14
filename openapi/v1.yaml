@@ -2403,6 +2403,157 @@ paths:
                 items:
                   $ref: '#/components/schemas/District'
           description: ''
+  /api/v1/document-links/:
+    get:
+      operationId: document_links_list
+      description: |-
+        Protects whichever `create` a viewset actually ends up running.
+
+        The decorator alone protects the method it is written on. A viewset that
+        writes its own `create` — the usual reason being that the record is not a
+        plain row — replaces that method with an unprotected one, and nothing about
+        the class says so. The endpoint then accepts `Idempotency-Key` the way any
+        endpoint accepts any header, and ignores it: the invisible failure, one
+        viewset later.
+
+        Hooking subclass creation turns "remember the decorator" into "declare the
+        exemption". Anything that inherits this gets its create wrapped, including a
+        subclass several levels down that overrides an already-protected one.
+      parameters:
+      - in: query
+        name: fault
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - fault
+          - visit
+        description: |-
+          * `visit` - Maintenance visit form
+          * `fault` - Fault service report
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: visit
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - document-links
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentLinkReadList'
+          description: ''
+    post:
+      operationId: document_links_create
+      description: The record's live link; a new one only when it has none. Answers
+        201 either way.
+      tags:
+      - document-links
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentLinkCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DocumentLinkCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DocumentLinkCreateRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentLinkRead'
+          description: ''
+  /api/v1/document-links/{id}/:
+    get:
+      operationId: document_links_retrieve
+      description: |-
+        Protects whichever `create` a viewset actually ends up running.
+
+        The decorator alone protects the method it is written on. A viewset that
+        writes its own `create` — the usual reason being that the record is not a
+        plain row — replaces that method with an unprotected one, and nothing about
+        the class says so. The endpoint then accepts `Idempotency-Key` the way any
+        endpoint accepts any header, and ignores it: the invisible failure, one
+        viewset later.
+
+        Hooking subclass creation turns "remember the decorator" into "declare the
+        exemption". Anything that inherits this gets its create wrapped, including a
+        subclass several levels down that overrides an already-protected one.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document link.
+        required: true
+      tags:
+      - document-links
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentLinkRead'
+          description: ''
+  /api/v1/document-links/{id}/revoke/:
+    post:
+      operationId: document_links_revoke_create
+      description: Stops the link opening, at once. `409 LINK_ALREADY_REVOKED` the
+        second time.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document link.
+        required: true
+      tags:
+      - document-links
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentLinkRead'
+          description: ''
   /api/v1/elevators/:
     get:
       operationId: elevators_list
@@ -2971,18 +3122,6 @@ paths:
         required: true
       tags:
       - faults
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AssignRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/AssignRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/AssignRequest'
-        required: true
       security:
       - jwtAuth: []
       responses:
@@ -3057,6 +3196,29 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/CloseRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaultRead'
+          description: ''
+  /api/v1/faults/{id}/report.pdf/:
+    get:
+      operationId: faults_report.pdf_retrieve
+      description: The A4 service report (F3). `503` where the renderer is not installed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this fault.
+        required: true
+      tags:
+      - faults
       security:
       - jwtAuth: []
       responses:
@@ -7573,6 +7735,49 @@ paths:
                 items:
                   $ref: '#/components/schemas/Province'
           description: ''
+  /api/v1/public/documents/{token}/:
+    get:
+      operationId: public_documents_retrieve
+      summary: Open a shared document, without an account
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDocument'
+          description: ''
+        '404':
+          description: No such link.
+  /api/v1/public/documents/{token}/document.pdf:
+    get:
+      operationId: public_documents_document.pdf_retrieve
+      summary: The shared document's PDF, without an account
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          description: No response body
   /api/v1/public/elevators/{qr_token}/faults/:
     post:
       operationId: public_elevators_faults_create
@@ -8331,14 +8536,6 @@ components:
       required:
       - amount
       - invoice
-    AssignRequest:
-      type: object
-      properties:
-        technician:
-          type: string
-          format: uuid
-      required:
-      - technician
     AssignedCustomersRequest:
       type: object
       properties:
@@ -10482,6 +10679,71 @@ components:
       - id
       - name
       - province_id
+    DocumentKind:
+      enum:
+      - visit
+      - fault
+      type: string
+      description: |-
+        * `visit` - Maintenance visit form
+        * `fault` - Fault service report
+    DocumentLinkCreateRequest:
+      type: object
+      description: |-
+        Exactly one of `visit` and `fault`. Both are resolved within what the
+        caller may see: a scoped technician's customers only.
+      properties:
+        visit:
+          type: string
+          format: uuid
+        fault:
+          type: string
+          format: uuid
+    DocumentLinkRead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        visit:
+          type: string
+          format: uuid
+          nullable: true
+        fault:
+          type: string
+          format: uuid
+          nullable: true
+        url:
+          type: string
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_live:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - created_by_name
+      - expires_at
+      - id
+      - is_live
+      - kind
+      - url
     DoorTypeEnum:
       enum:
       - automatic_center
@@ -12790,6 +13052,13 @@ components:
           - $ref: '#/components/schemas/TechnicianSignatureStateEnum'
           description: signed, pending (marked signed, image not arrived yet) or none.
           readOnly: true
+        rating:
+          type: integer
+          readOnly: true
+          nullable: true
+        rating_comment:
+          type: string
+          readOnly: true
         opened_faults:
           type: array
           items:
@@ -12820,6 +13089,8 @@ components:
       - opened_faults
       - parts_replaced
       - period_name
+      - rating
+      - rating_comment
       - risk_notes
       - serial_number
       - signature_state
@@ -12938,6 +13209,16 @@ components:
           oneOf:
           - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
           - $ref: '#/components/schemas/BlankEnum'
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+          nullable: true
+          description: The building's rating of the visit, 1 to 5 (F3). Optional.
+        rating_comment:
+          type: string
+          description: The building's comment, with the rating. Optional.
+          maxLength: 1000
       required:
       - contract
       - elevator
@@ -13844,6 +14125,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CustomerReportRead'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedDocumentLinkReadList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentLinkRead'
         pagination:
           type: object
           required:
@@ -15290,6 +15601,16 @@ components:
           oneOf:
           - $ref: '#/components/schemas/TechnicianSignatureStatusEnum'
           - $ref: '#/components/schemas/BlankEnum'
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+          nullable: true
+          description: The building's rating of the visit, 1 to 5 (F3). Optional.
+        rating_comment:
+          type: string
+          description: The building's comment, with the rating. Optional.
+          maxLength: 1000
     PatchedNonConformityEditRequest:
       type: object
       description: |-
@@ -16577,6 +16898,59 @@ components:
       required:
       - id
       - name
+    PublicDocument:
+      type: object
+      description: 'What the public page shows: the document''s summary and its PDF.'
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        company_name:
+          type: string
+        company_phone:
+          type: string
+        customer_name:
+          type: string
+        building_name:
+          type: string
+        elevator_name:
+          type: string
+        date:
+          type: string
+          format: date
+        reference:
+          type: string
+          description: The fault's reference; blank for a visit.
+        technician_name:
+          type: string
+        status:
+          type: string
+        summary:
+          type: string
+          description: The visit's notes or the fault's resolution.
+        rating:
+          type: integer
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+        pdf_path:
+          type: string
+          description: The PDF's path under the API root.
+      required:
+      - building_name
+      - company_name
+      - company_phone
+      - customer_name
+      - date
+      - elevator_name
+      - expires_at
+      - kind
+      - pdf_path
+      - rating
+      - reference
+      - status
+      - summary
+      - technician_name
     PublicFaultReceipt:
       type: object
       properties:
@@ -17973,6 +18347,7 @@ components:
       - CURRENCY_MISMATCH
       - PERIOD_CLOSED
       - ALREADY_REVERSED
+      - LINK_ALREADY_REVOKED
       - INVOICE_HAS_COLLECTIONS
       - OVERPAYMENT_ON_INVOICE
       - INVALID_CREDENTIALS
@@ -18066,6 +18441,7 @@ components:
         * `CURRENCY_MISMATCH` - The amount's currency differs from its account's or its cash account's
         * `PERIOD_CLOSED` - The date falls in a period the firm has closed
         * `ALREADY_REVERSED` - This document has already been cancelled
+        * `LINK_ALREADY_REVOKED` - This document link has already been revoked
         * `INVOICE_HAS_COLLECTIONS` - Collections are applied to this invoice; cancel them first
         * `OVERPAYMENT_ON_INVOICE` - The amount applied exceeds the invoice's remaining balance
         * `INVALID_CREDENTIALS` - E-mail or password is incorrect

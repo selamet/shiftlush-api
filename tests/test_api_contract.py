@@ -94,6 +94,9 @@ class TestTheContractItself:
                 # design, and the only write that is.
                 if path == "/api/v1/public/elevators/{qr_token}/faults/":
                     continue
+                # F3: a shared document, opened by its token alone.
+                if path.startswith("/api/v1/public/documents/{token}/"):
+                    continue
                 # An endpoint published without a scheme reads to a generated
                 # client as one that needs no token, and the mistake is only
                 # found by the person who gets a 401 they did not expect.

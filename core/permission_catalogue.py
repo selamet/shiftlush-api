@@ -296,6 +296,15 @@ _RESOURCES: list[Resource] = [
     ),
     # F1: the office takes a technician's cash back into a till.
     _resource("ledger_handover", "money", write={OWNER, ADMIN, ACCT}),
+    # F3: public, revocable links to a visit's form or a fault's report.
+    # Write covers making and revoking one.
+    _resource(
+        "document_link",
+        "work",
+        read={OWNER, ADMIN, OPS, TECH, ACCT},
+        write={OWNER, ADMIN, OPS, TECH},
+        scopable=True,
+    ),
     # Who receives which notification, matching today's hard-wired recipients.
     # contracts/tasks.py
     _notify("notify_contract", "customers", {OWNER, ADMIN}),

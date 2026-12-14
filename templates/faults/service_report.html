@@ -1,0 +1,56 @@
+{% load email_format %}{% comment %}
+A fault's service report (arıza servis formu), A4, F3: what was reported, who
+went, when, what was found and done, and the parts. No prices: those are the
+invoice's. Every value is autoescaped.
+{% endcomment %}<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <title>Arıza servis formu {{ fault.reference }}</title>
+    <style>
+      @page { size: A4; margin: 16mm 16mm; }
+      body { font-family: "DejaVu Sans", Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #16171c; }
+      h1 { font-size: 15pt; margin: 0 0 2mm 0; color: #1d4e89; }
+      .muted { color: #5a5f6b; }
+      .parties { width: 100%; margin: 5mm 0; border-collapse: collapse; }
+      .parties td { vertical-align: top; width: 50%; padding: 0; }
+      table.facts { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+      table.facts td { border-bottom: 0.6pt solid #e4e6eb; padding: 1.6mm 1mm; vertical-align: top; }
+      table.facts td.k { width: 42mm; color: #5a5f6b; }
+      .panel { border: 0.8pt solid #1d4e89; border-radius: 1.5mm; padding: 2mm 3mm; margin-top: 4mm; }
+      .panel h4 { margin: 0 0 1mm 0; font-size: 8.5pt; color: #b3261e; text-transform: uppercase; }
+      .text { white-space: pre-wrap; min-height: 10mm; }
+      .sign { width: 100%; margin-top: 14mm; border-collapse: collapse; }
+      .sign td { width: 50%; padding: 0 4mm 0 0; vertical-align: top; }
+      .line { border-top: 0.75pt solid #16171c; margin-top: 12mm; padding-top: 1mm; font-size: 8.5pt; }
+    </style>
+  </head>
+  <body>
+    <h1>Arıza servis formu {{ fault.reference }}</h1>
+    <div class="muted">Bildirim: {{ fault.reported_at|tr_date }}</div>
+    <table class="parties">
+      <tr>
+        <td><strong>{{ company.display_name }}</strong><br>{{ company.legal_name }}{% if company.phone %}<br>{{ company.phone }}{% endif %}</td>
+        <td><strong>{{ customer_name }}</strong><br>{{ building_name }}<br>Asansör: {{ lift_name }}</td>
+      </tr>
+    </table>
+    <table class="facts">
+      <tr><td class="k">Durum</td><td>{% if fault.status == "closed" %}Kapandı{% elif fault.status == "resolved" %}Giderildi{% elif fault.status == "cancelled" %}İptal edildi{% elif fault.status == "on_site" %}Teknisyen yerinde{% elif fault.status == "assigned" %}Teknisyen atandı{% else %}Açık{% endif %}</td></tr>
+      <tr><td class="k">Öncelik</td><td>{% if fault.priority == "emergency" %}Acil (içeride kalan var){% elif fault.priority == "high" %}Yüksek{% else %}Normal{% endif %}{% if fault.stopped_elevator %} · Asansör durdu{% endif %}</td></tr>
+      <tr><td class="k">Teknisyen</td><td>{{ technician_name|default:"—" }}</td></tr>
+      {% if fault.on_site_at %}<tr><td class="k">Yerinde</td><td>{{ fault.on_site_at|tr_date }}</td></tr>{% endif %}
+      {% if fault.resolved_at %}<tr><td class="k">Giderildi</td><td>{{ fault.resolved_at|tr_date }}</td></tr>{% endif %}
+      {% if fault.closed_at %}<tr><td class="k">Kapandı</td><td>{{ fault.closed_at|tr_date }}</td></tr>{% endif %}
+    </table>
+    <div class="panel"><h4>Bildirilen arıza</h4><div class="text">{{ fault.description }}</div></div>
+    <div class="panel"><h4>Yapılan işlem</h4><div class="text">{{ fault.resolution_notes }}</div></div>
+    <div class="panel"><h4>Kullanılan parçalar</h4><div class="text">{{ fault.parts_used }}</div></div>
+    {% if fault.status == "cancelled" and fault.cancel_reason %}<div class="panel"><h4>İptal nedeni</h4><div class="text">{{ fault.cancel_reason }}</div></div>{% endif %}
+    <table class="sign">
+      <tr>
+        <td><div class="line">Servis yetkilisi: {{ technician_name }}</div></td>
+        <td><div class="line">Tesis sahibi/yetkili</div></td>
+      </tr>
+    </table>
+  </body>
+</html>

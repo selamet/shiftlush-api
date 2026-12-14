@@ -64,6 +64,7 @@ from apps.portal.authentication import PortalJWTAuthentication
 from apps.properties.models import Building, BuildingType, Complex
 from apps.quotes.models import RepairQuote
 from apps.reports.models import CustomerReport
+from apps.sharing import services as sharing
 from apps.users import services
 from apps.users.models import Invitation, Role, User, UserCustomer
 from core.context import company_context, system_context
@@ -427,6 +428,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
         report = CustomerReport.objects.create(
             company=company, customer=customer, period=f"{TODAY:%Y-%m}"
         )
+        document_link = sharing.share(visit, by=owner)
         # The ledger: one of each document, through the services that post them.
         account = Account.objects.get(customer=customer)
         till = CashAccount.objects.get(role=CashAccountRole.DEFAULT)
@@ -507,6 +509,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "ledger-supplier": supplier,
             "ledger-collection": collection,
             "ledger-field-collection": collection,
+            "document-link": document_link,
             "ledger-payment-out": payment_out,
             "ledger-manual-entry": manual_entry,
             "ledger-transfer": transfer,
@@ -1173,6 +1176,8 @@ class TestEveryModelIsScoped:
             "ledger.PaymentOut",
             "ledger.Supplier",
             "ledger.Transfer",
+            # Over HTTP in the sweep above, and in tests/test_document_links.py.
+            "sharing.DocumentLink",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
             "maintenance.ChecklistPeriod",
