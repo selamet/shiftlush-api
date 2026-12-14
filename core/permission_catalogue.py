@@ -296,6 +296,9 @@ _RESOURCES: list[Resource] = [
     ),
     # F1: the office takes a technician's cash back into a till.
     _resource("ledger_handover", "money", write={OWNER, ADMIN, ACCT}),
+    # F6: cheques and promissory notes. They move money, so they are for whoever
+    # keeps the books; operations records collections, not notes.
+    _resource("notes", "money", read={OWNER, ADMIN, ACCT}, write={OWNER, ADMIN, ACCT}),
     # F3: public, revocable links to a visit's form or a fault's report.
     # Write covers making and revoking one.
     _resource(

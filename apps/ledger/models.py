@@ -27,6 +27,8 @@ class CashKind(models.TextChoices):
     CASH = "cash", "Cash"
     BANK = "bank", "Bank"
     CARD = "card", "Card"
+    #: F6: cheques and promissory notes, held or given. Made by the system only.
+    NOTES = "notes", "Cheques and notes"
 
 
 class MovementSource(models.TextChoices):
@@ -40,6 +42,8 @@ class MovementSource(models.TextChoices):
     REVERSAL = "reversal", "Reversal"
     #: F4: parts bought from a supplier, owed on the supplier's account.
     PURCHASE = "purchase", "Purchase"
+    #: F6: a cheque or promissory note received, endorsed, collected or paid.
+    NOTE = "note", "Cheque or note"
 
 
 class Direction(models.TextChoices):
@@ -178,6 +182,10 @@ class CashAccountRole(models.TextChoices):
     #: not yet handed to the office. One per holder and currency, made on first
     #: use by apps.ledger.services.pocket_for.
     POCKET = "pocket", "Pocket"
+    #: F6: cheques and notes received and still held (portfoy). One per currency.
+    NOTES_IN = "notes_in", "Notes received"
+    #: F6: the firm's own cheques and notes given and not yet paid. One per currency.
+    NOTES_OUT = "notes_out", "Notes given"
 
 
 class CashAccount(CompanyOwnedModel):
@@ -228,6 +236,15 @@ class CashAccount(CompanyOwnedModel):
                 fields=["company", "holder", "currency"],
                 condition=models.Q(is_deleted=False, role=CashAccountRole.POCKET),
                 name="uq_ledger_cash_account_pocket",
+            ),
+            # F6: one portfolio of each side per firm and currency.
+            models.UniqueConstraint(
+                fields=["company", "role", "currency"],
+                condition=models.Q(
+                    is_deleted=False,
+                    role__in=[CashAccountRole.NOTES_IN, CashAccountRole.NOTES_OUT],
+                ),
+                name="uq_ledger_cash_account_notes",
             ),
             # A holder is a pocket's, and a pocket has one.
             models.CheckConstraint(

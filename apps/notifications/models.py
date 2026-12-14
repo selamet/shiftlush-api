@@ -60,6 +60,8 @@ class NotificationKind(models.TextChoices):
       first five of their labels). Subject "maintenance_visit".
     - ``stock_critical`` (F4) — part_code, part_name, quantity (on hand across
       every store, as a string), critical_level, unit. Subject "part".
+    - ``note_due`` (F6) — side, note_kind, number, party_name, amount (a string),
+      currency, due_date. Subject "note".
 
     Adding a kind is a backwards-compatible change to the contract; it also
     needs an entry in EMAIL_DEFAULTS below and two template partials.
@@ -88,6 +90,7 @@ class NotificationKind(models.TextChoices):
     MONTHLY_REPORTS_READY = "monthly_reports_ready", "Monthly reports ready"
     VISIT_ATTENTION = "visit_attention", "Visit recorded with attention answers"
     STOCK_CRITICAL = "stock_critical", "Part at its critical level"
+    NOTE_DUE = "note_due", "Cheque or note falling due"
 
 
 #: Whether a kind is e-mailed to somebody who has never said otherwise. A
@@ -130,6 +133,7 @@ EMAIL_DEFAULTS: dict[str, bool] = {
     NotificationKind.VISIT_ATTENTION: False,
     # Once per fall to the level, and a purchase is not urgent by the hour.
     NotificationKind.STOCK_CRITICAL: True,
+    NotificationKind.NOTE_DUE: True,
 }
 
 #: Kinds that are e-mailed whatever the recipient's preference says. A trapped

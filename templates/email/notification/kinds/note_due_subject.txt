@@ -1,0 +1,1 @@
+Vadesi yaklaşan {% if note_kind == "cheque" %}çek{% else %}senet{% endif %}: {{ number }}

@@ -692,6 +692,12 @@ carried as compatibility shims nobody will ever remove.
   commercial, the latter by consent and with the firm's opt-out line) and the
   `/messaging/messages/` log are added. Contacts gain `commercial_sms_consent`.
   New error codes: `SMS_NOT_SET_UP` and `SMS_OPT_OUT_MISSING`.
+- **Cheques and promissory notes (F6).** `/notes/` covers notes received and
+  given. Each step posts to the ledger through the system portfolio cash
+  accounts (kind `notes`); a bounce or a return reverses the note's postings.
+  Moves go through `/notes/{id}/move/`. A `note_due` notification comes 3 days
+  before the due date. New: movement source `note`, cash account kind `notes`,
+  and error code `NOTE_MOVE_NOT_ALLOWED`.
 
 - **Spreadsheet import (F13).** `GET /imports/template/?kind=` returns an Excel
   template for customers, contacts, buildings, elevators, contracts or

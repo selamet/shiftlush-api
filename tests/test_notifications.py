@@ -84,6 +84,15 @@ SAMPLE_DATA: dict[str, dict[str, object]] = {
         "count": 7,
         "items": ["Kabin aydınlatması", "Kat butonu"],
     },
+    NotificationKind.NOTE_DUE: {
+        "side": "received",
+        "note_kind": "cheque",
+        "number": "CK-1234",
+        "party_name": "Yıldız Sitesi Yönetimi",
+        "amount": "1500.00",
+        "currency": "TRY",
+        "due_date": date(2026, 10, 15),
+    },
     NotificationKind.STOCK_CRITICAL: {
         "part_code": "KP-01",
         "part_name": "Kapı paleti",
@@ -214,6 +223,8 @@ SUBJECT_OF = {
     if kind == NotificationKind.MONTHLY_REPORTS_READY
     else ("part", CONTRACT_ID)
     if kind == NotificationKind.STOCK_CRITICAL
+    else ("note", CONTRACT_ID)
+    if kind == NotificationKind.NOTE_DUE
     else ("contract", CONTRACT_ID)
     for kind in NotificationKind.values
 }

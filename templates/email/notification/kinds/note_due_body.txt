@@ -1,0 +1,1 @@
+{% load email_format %}{{ party_name }} {% if side == "received" %}tarafından verilen{% else %}firmasına verdiğiniz{% endif %} {% if note_kind == "cheque" %}çek{% else %}senet{% endif %} ({{ number }}, {{ amount }} {{ currency }}) {{ due_date|tr_date }} tarihinde vadesini dolduruyor. Çek/senet ekranından durumunu güncelleyebilirsiniz.
