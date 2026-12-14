@@ -685,6 +685,13 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **Location check-in (F10).** `POST /check-ins/`, with `visit` or `fault`,
+  `latitude`, `longitude` and `accuracy_m`, records where the technician's
+  phone was. It is judged `on_site`, `away` or `unknown` against the
+  building's position. `GET /check-ins/` filters by `verdict`, `user`,
+  `elevator` and date. Raw positions are wiped after 90 days. New resource
+  `checkins`; new error code `CHECK_IN_EXISTS`.
+
 - **e-Fatura and e-Arşiv (F9).** `POST /e-invoices/` sends a draft through the
   firm's integrator and issues it with the number the integrator returns.
   Follow it with `refresh`, `cancel` (e-Arşiv, within 7 days) and `pdf`.

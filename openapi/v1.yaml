@@ -820,6 +820,139 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/check-ins/:
+    get:
+      operationId: check_ins_list
+      description: Where the phone was when a visit was recorded or a technician arrived
+        at a fault.
+      parameters:
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: elevator
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: user
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: verdict
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - away
+            - on_site
+            - unknown
+        description: |-
+          * `on_site` - On site
+          * `away` - Away from the building
+          * `unknown` - Building position unknown
+        explode: true
+        style: form
+      tags:
+      - check-ins
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCheckInList'
+          description: ''
+    post:
+      operationId: check_ins_create
+      description: |-
+        Record the phone's position for a visit or a fault arrival.
+
+        Only the technician of that visit or fault checks in: it is where their
+        phone was that counts.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+        required: true
+      tags:
+      - check-ins
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CheckInCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CheckInCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckIn'
+          description: ''
+  /api/v1/check-ins/{id}/:
+    get:
+      operationId: check_ins_retrieve
+      description: Where the phone was when a visit was recorded or a technician arrived
+        at a fault.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this check in.
+        required: true
+      tags:
+      - check-ins
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckIn'
+          description: ''
   /api/v1/company:
     get:
       operationId: company_retrieve
@@ -11124,6 +11257,109 @@ components:
       description: |-
         * `in` - In
         * `out` - Out
+    CheckIn:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        user:
+          type: string
+          format: uuid
+          readOnly: true
+        user_name:
+          type: string
+          readOnly: true
+        elevator:
+          type: string
+          format: uuid
+          readOnly: true
+        elevator_name:
+          type: string
+          readOnly: true
+        building_name:
+          type: string
+          readOnly: true
+        visit:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        fault:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          readOnly: true
+          nullable: true
+        accuracy_m:
+          type: integer
+          readOnly: true
+        distance_m:
+          type: integer
+          readOnly: true
+          nullable: true
+        verdict:
+          allOf:
+          - $ref: '#/components/schemas/VerdictEnum'
+          readOnly: true
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accuracy_m
+      - building_name
+      - distance_m
+      - elevator
+      - elevator_name
+      - fault
+      - id
+      - latitude
+      - longitude
+      - recorded_at
+      - user
+      - user_name
+      - verdict
+      - visit
+    CheckInCreateRequest:
+      type: object
+      properties:
+        visit:
+          type: string
+          format: uuid
+          nullable: true
+        fault:
+          type: string
+          format: uuid
+          nullable: true
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+        accuracy_m:
+          type: integer
+          maximum: 100000
+          minimum: 0
+      required:
+      - accuracy_m
+      - latitude
+      - longitude
     ChecklistTemplate:
       type: object
       properties:
@@ -16616,6 +16852,36 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CashAccountListItem'
+        pagination:
+          type: object
+          required:
+          - page
+          - page_size
+          - total
+          - total_pages
+          properties:
+            page:
+              type: integer
+              example: 1
+            page_size:
+              type: integer
+              example: 25
+            total:
+              type: integer
+              example: 342
+            total_pages:
+              type: integer
+              example: 14
+    PaginatedCheckInList:
+      type: object
+      required:
+      - results
+      - pagination
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CheckIn'
         pagination:
           type: object
           required:
@@ -22275,6 +22541,16 @@ components:
         * `applied` - A rate is stated and charged
         * `zero_rated` - The rate is stated and it is zero
         * `unset` - No rate has been stated, so the VAT cannot be computed
+    VerdictEnum:
+      enum:
+      - on_site
+      - away
+      - unknown
+      type: string
+      description: |-
+        * `on_site` - On site
+        * `away` - Away from the building
+        * `unknown` - Building position unknown
     ErrorCode:
       type: string
       enum:
@@ -22365,6 +22641,7 @@ components:
       - EINVOICE_NOT_SET_UP
       - EINVOICE_REFUSED
       - EINVOICE_NOT_CANCELLABLE
+      - CHECK_IN_EXISTS
       - PART_USE_CLOSED
       - ALREADY_REVERSED
       - LINK_ALREADY_REVOKED
@@ -22468,6 +22745,7 @@ components:
         * `EINVOICE_NOT_SET_UP` - No e-invoice integrator is connected for this firm
         * `EINVOICE_REFUSED` - The e-invoice integrator refused the request or could not be reached
         * `EINVOICE_NOT_CANCELLABLE` - This e-invoice can no longer be cancelled from here
+        * `CHECK_IN_EXISTS` - This visit or fault already has a location check-in
         * `PART_USE_CLOSED` - Parts can no longer be added to or taken off this job
         * `ALREADY_REVERSED` - This document has already been cancelled
         * `LINK_ALREADY_REVOKED` - This document link has already been revoked

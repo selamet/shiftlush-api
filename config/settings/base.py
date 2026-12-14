@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "apps.einvoice",
     "apps.onboarding",
     "apps.notes",
+    "apps.checkins",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
     "apps.audit",

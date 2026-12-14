@@ -299,6 +299,9 @@ _RESOURCES: list[Resource] = [
     # F6: cheques and promissory notes. They move money, so they are for whoever
     # keeps the books; operations records collections, not notes.
     _resource("notes", "money", read={OWNER, ADMIN, ACCT}, write={OWNER, ADMIN, ACCT}),
+    # F10: where the phone was when the work was recorded. The technician
+    # checks in (and sees their own); the office reads everyone's.
+    _resource("checkins", "work", read={OWNER, ADMIN, OPS, TECH}, write={OWNER, ADMIN, OPS, TECH}),
     # F3: public, revocable links to a visit's form or a fault's report.
     # Write covers making and revoking one.
     _resource(
