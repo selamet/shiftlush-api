@@ -201,6 +201,15 @@ LEGACY_MATRIX: dict[str, dict[str, set[str]]] = {
         READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
         WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN},
     },
+    # F12: the assistant, asked by anyone; switched on by the owner or admin.
+    "assistant": {
+        READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
+        WRITE: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},
+    },
+    "assistant_settings": {
+        READ: {Role.OWNER, Role.ADMIN},
+        WRITE: {Role.OWNER, Role.ADMIN},
+    },
     # F3: public document links, made and revoked by the field and the office.
     "document_link": {
         READ: {Role.OWNER, Role.ADMIN, Role.OPERATIONS, Role.TECHNICIAN, Role.ACCOUNTANT},

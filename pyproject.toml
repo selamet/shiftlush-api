@@ -34,6 +34,7 @@ dependencies = [
     "sentry-sdk[django]>=2.20",
     "django-tasks-db>=0.13",
     "openpyxl>=3.1",
+    "anthropic>=2.20.0",
 ]
 
 [dependency-groups]

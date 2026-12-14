@@ -685,6 +685,14 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **The assistant (F12).** `POST /assistant/ask/` answers a question about the
+  firm's own records with read-only tools scoped to the user's role, and
+  returns the records it cites (`sources`: `key`, `type`, `id`, `label`) and
+  the questions left this month (`remaining`). Off until the server has a key
+  and the firm turns it on under `/assistant/settings/` (owner, admin). New
+  resources `assistant` and `assistant_settings`; new error codes
+  `ASSISTANT_NOT_SET_UP`, `ASSISTANT_OFF` and `ASSISTANT_LIMIT_REACHED`.
+
 - **Location check-in (F10).** `POST /check-ins/`, with `visit` or `fault`,
   `latitude`, `longitude` and `accuracy_m`, records where the technician's
   phone was. It is judged `on_site`, `away` or `unknown` against the

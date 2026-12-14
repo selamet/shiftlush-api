@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.onboarding",
     "apps.notes",
     "apps.checkins",
+    "apps.assistant",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
     "apps.audit",
@@ -266,6 +267,12 @@ PASSWORD_HASHERS = [
 # Read lazily by core.crypto; a missing key raises at first use rather than at
 # import, so migrations and `manage.py` still work without it.
 FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY", default="")
+
+# F12: the assistant. Without a key it answers ASSISTANT_NOT_SET_UP; with one,
+# each firm still has to turn it on. The limit is questions per firm per month.
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+ASSISTANT_MODEL = env("ASSISTANT_MODEL", default="claude-opus-5-5")
+ASSISTANT_MONTHLY_QUESTIONS = env.int("ASSISTANT_MONTHLY_QUESTIONS", default=300)
 
 # --------------------------------------------------------------------------
 # Object storage

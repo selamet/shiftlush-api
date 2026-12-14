@@ -1261,6 +1261,9 @@ class TestEveryModelIsScoped:
             "einvoice.EInvoice",
             # F10: over HTTP in the sweep above, and in tests/test_checkins.py.
             "checkins.CheckIn",
+            # F12: no detail routes; tests/test_assistant.py reads per firm.
+            "assistant.AssistantSettings",
+            "assistant.AssistantQuestion",
             "einvoice.EInvoiceSettings",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.

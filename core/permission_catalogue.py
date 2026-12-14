@@ -302,6 +302,10 @@ _RESOURCES: list[Resource] = [
     # F10: where the phone was when the work was recorded. The technician
     # checks in (and sees their own); the office reads everyone's.
     _resource("checkins", "work", read={OWNER, ADMIN, OPS, TECH}, write={OWNER, ADMIN, OPS, TECH}),
+    # F12: asking the assistant. Everyone may ask; what it can read for them
+    # is their own role's reads. Whether the firm uses it is the owner's call.
+    _resource("assistant", "company", read=_ALL, write=_ALL),
+    _resource("assistant_settings", "company", read={OWNER, ADMIN}, write={OWNER, ADMIN}),
     # F3: public, revocable links to a visit's form or a fault's report.
     # Write covers making and revoking one.
     _resource(
