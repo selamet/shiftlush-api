@@ -695,6 +695,10 @@ carried as compatibility shims nobody will ever remove.
   - A visit answer's `section` is the item's category where it has one.
   - The default form's items carry areas and rules; existing firms' default
     items get them once (migration 0011).
+- **F2: thermal printing** (#142).
+  - `POST /print/qr/ {text}` returns `{svg}`: a QR code for the printable slip
+    on phones without Web Bluetooth. Signed-in users only.
+  - `GET /ledger/field-collections/` filters by `visit` and `fault`.
 
 - **F3: signed documents and public links** (#143).
   - `GET /faults/{id}/report.pdf`: the fault's A4 service report (no prices).

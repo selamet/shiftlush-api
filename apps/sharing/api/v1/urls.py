@@ -8,6 +8,7 @@ router.register("document-links", views.DocumentLinkViewSet, basename="document-
 
 urlpatterns = [
     *router.urls,
+    path("print/qr/", views.QrSvgView.as_view(), name="print-qr"),
     path(
         "public/documents/<str:token>/",
         views.PublicDocumentView.as_view(),

@@ -845,10 +845,13 @@ class FinanceViewSet(GenericViewSet[Account]):
 
 class FieldCollectionFilter(_DatedFilter):
     collected_by = django_filters.UUIDFilter(field_name="created_by")
+    # F2: what was collected on one visit or fault, for its printed slip.
+    visit = django_filters.UUIDFilter()
+    fault = django_filters.UUIDFilter()
 
     class Meta:
         model = Collection
-        fields = ["date", "collected_by"]
+        fields = ["date", "collected_by", "visit", "fault"]
 
 
 class FieldCollectionViewSet(
