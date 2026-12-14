@@ -2805,6 +2805,43 @@ paths:
               schema:
                 $ref: '#/components/schemas/ElevatorDetail'
           description: ''
+  /api/v1/elevators/bulk/:
+    post:
+      operationId: elevators_bulk_create
+      description: 'A printable A4 sheet, twelve labels to the page. The identifiers
+        are sent in the body rather than the query string: a firm printing its whole
+        estate would otherwise build a URL no proxy will accept.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: The same key with the same body answers what the first request
+          did.
+      tags:
+      - elevators
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LabelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LabelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LabelRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/elevators/by-qr/{token}/:
     get:
       operationId: elevators_by_qr_retrieve
@@ -2835,32 +2872,22 @@ paths:
   /api/v1/elevators/labels/:
     post:
       operationId: elevators_labels_create
-      description: 'A printable A4 sheet, twelve labels to the page. The identifiers
-        are sent in the body rather than the query string: a firm printing its whole
-        estate would otherwise build a URL no proxy will accept.'
+      description: |-
+        CRUD over a company-owned model.
+
+        PUT is not routed: partial update is the only update verb. A full replace
+        means the client has to send every field it does not want cleared, and the
+        moment the model grows a column, old clients start wiping it.
       tags:
       - elevators
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LabelRequestRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/LabelRequestRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/LabelRequestRequest'
-        required: true
       security:
       - jwtAuth: []
       responses:
         '200':
           content:
-            application/pdf:
+            application/json:
               schema:
-                type: string
-                format: binary
+                $ref: '#/components/schemas/ElevatorDetail'
           description: ''
   /api/v1/faults/:
     get:
@@ -3305,6 +3332,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReverseGeocode'
+          description: ''
+  /api/v1/imports/:
+    post:
+      operationId: imports_create
+      description: 'Checks every row of the sheet and, with commit, writes them: all
+        or nothing. The answer lists each row''s values and errors either way.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A commit retried with the same key is not written twice.
+      tags:
+      - imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: ''
+  /api/v1/imports/template/:
+    get:
+      operationId: imports_template_retrieve
+      description: The empty sheet for one kind, with a second sheet of instructions.
+      parameters:
+      - in: query
+        name: kind
+        schema:
+          type: string
+          enum:
+          - buildings
+          - contacts
+          - contracts
+          - customers
+          - elevators
+          - openings
+        required: true
+      tags:
+      - imports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
           description: ''
   /api/v1/inspections/:
     get:
@@ -9555,6 +9639,10 @@ components:
           readOnly: true
         monthly_reports_enabled:
           type: boolean
+        support_channel_url:
+          type: string
+          format: uri
+          readOnly: true
         is_active:
           type: boolean
           readOnly: true
@@ -9569,6 +9657,7 @@ components:
       - is_active
       - legal_name
       - logo_url
+      - support_channel_url
     ComplexRead:
       type: object
       description: |-
@@ -12091,6 +12180,100 @@ components:
           default: ''
       required:
       - pocket
+    ImportCellError:
+      type: object
+      properties:
+        column:
+          type: string
+          description: The column's header; empty for the whole row.
+        message:
+          type: string
+      required:
+      - column
+      - message
+    ImportKind:
+      enum:
+      - customers
+      - contacts
+      - buildings
+      - elevators
+      - contracts
+      - openings
+      type: string
+      description: |-
+        * `customers` - customers
+        * `contacts` - contacts
+        * `buildings` - buildings
+        * `elevators` - elevators
+        * `contracts` - contracts
+        * `openings` - openings
+    ImportRequestRequest:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ImportKind'
+        file:
+          type: string
+          format: binary
+          description: Excel (.xlsx) or CSV, the header on the first row.
+        commit:
+          type: boolean
+          default: false
+          description: 'False previews: every row is checked and nothing is kept.'
+      required:
+      - file
+      - kind
+    ImportResult:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ImportKind'
+        problem:
+          type: string
+          description: Why the file itself could not be read, in Turkish; empty when
+            it was.
+        columns:
+          type: array
+          items:
+            type: string
+        total:
+          type: integer
+        invalid:
+          type: integer
+        committed:
+          type: boolean
+          description: True only when every row was valid and the caller asked to
+            commit.
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRow'
+      required:
+      - columns
+      - committed
+      - invalid
+      - kind
+      - problem
+      - rows
+      - total
+    ImportRow:
+      type: object
+      properties:
+        row:
+          type: integer
+          description: The row's number in the sheet, the header being 1.
+        values:
+          type: object
+          additionalProperties:
+            type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportCellError'
+      required:
+      - errors
+      - row
+      - values
     InspectionCreateRequest:
       type: object
       description: What the inspector's report says. The deadline is the server's.

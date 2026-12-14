@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import Any
 
 import django_filters
+from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
@@ -14,6 +16,8 @@ from rest_framework.response import Response
 from rest_framework.serializers import BaseSerializer
 
 from apps.elevators.api.v1.serializers import (
+    ElevatorBulkCreateSerializer,
+    ElevatorBulkResultSerializer,
     ElevatorByQrSerializer,
     ElevatorDetailSerializer,
     ElevatorListSerializer,
@@ -27,6 +31,7 @@ from apps.inspections.services import with_open_correction
 from core.error_codes import ErrorCode
 from core.exceptions import RecordInUse, ServiceUnavailable
 from core.filters import TenantFilterSet
+from core.idempotency import replay_protected
 from core.permissions import RolePermission
 from core.requests import authenticated_user
 from core.viewsets import TenantViewSet
@@ -53,6 +58,15 @@ class ElevatorFilter(TenantFilterSet):
             | Q(internal_code__icontains=value)
             | Q(building__name__icontains=value)
         )
+
+
+IDEMPOTENCY_KEY = OpenApiParameter(
+    "Idempotency-Key",
+    str,
+    OpenApiParameter.HEADER,
+    required=False,
+    description="The same key with the same body answers what the first request did.",
+)
 
 
 class ElevatorViewSet(TenantViewSet[Elevator]):
@@ -151,6 +165,38 @@ class ElevatorViewSet(TenantViewSet[Elevator]):
             "its whole estate would otherwise build a URL no proxy will accept."
         ),
     )
+    @extend_schema(
+        request=ElevatorBulkCreateSerializer,
+        responses={201: ElevatorBulkResultSerializer},
+        parameters=[IDEMPOTENCY_KEY],
+        description=(
+            "Add N lifts to one building at once (F13): numbered names, the "
+            "shared fields on each. All of them or none."
+        ),
+    )
+    @action(detail=False, methods=["post"], url_path="bulk")
+    @replay_protected
+    def bulk(self, request: Request) -> Response:
+        form = ElevatorBulkCreateSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        values = form.validated_data
+        shared = dict(form.initial_data.get("shared") or {})
+        ids = []
+        with transaction.atomic():
+            for number in range(values["start"], values["start"] + values["count"]):
+                serializer = ElevatorWriteSerializer(
+                    data={
+                        **shared,
+                        "building": str(values["building"]),
+                        "name": values["name_pattern"].replace("{n}", str(number)),
+                    },
+                    context=self.get_serializer_context(),
+                )
+                serializer.is_valid(raise_exception=True)
+                self.perform_create(serializer)
+                ids.append(serializer.instance.pk)  # type: ignore[union-attr]
+        return Response({"created": len(ids), "ids": ids}, status=status.HTTP_201_CREATED)
+
     @action(detail=False, methods=["post"], url_path="labels")
     def labels(self, request: Request) -> HttpResponse:
         form = LabelRequestSerializer(data=request.data)
