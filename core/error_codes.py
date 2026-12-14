@@ -296,6 +296,13 @@ class ErrorCode(models.TextChoices):
         "STOCK_INSUFFICIENT",
         "The store does not hold that many of this part",
     )
+    SMS_NOT_SET_UP = (
+        "SMS_NOT_SET_UP",
+        "No SMS provider is set up for this firm",
+    )
+    SMS_OPT_OUT_MISSING = (
+        "SMS_OPT_OUT_MISSING",
+        "A commercial SMS needs the firm's opt-out line in its settings",
     NOTE_MOVE_NOT_ALLOWED = (
         "NOTE_MOVE_NOT_ALLOWED",
         "The cheque or note cannot move to that status from where it is",

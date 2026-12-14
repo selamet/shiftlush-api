@@ -65,3 +65,6 @@ TASKS = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBacken
 
 # The demo seeds signatures without images: no bucket to probe on every seed.
 DEMO_SIGNATURE_IMAGES = False
+
+# F7: SMS go to an in-memory outbox, never to a provider.
+SMS_PROVIDER_OVERRIDE = "fake"

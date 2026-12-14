@@ -685,6 +685,13 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **SMS (F7).** The firm's own Netgsm account is set up under
+  `/messaging/settings/`. Each event (visit done, fault received, assigned and
+  resolved) is off until the firm turns it on, and its wording can be changed.
+  `/messaging/balance/`, `/messaging/test/`, `/messaging/bulk/` (service or
+  commercial, the latter by consent and with the firm's opt-out line) and the
+  `/messaging/messages/` log are added. Contacts gain `commercial_sms_consent`.
+  New error codes: `SMS_NOT_SET_UP` and `SMS_OPT_OUT_MISSING`.
 - **Cheques and promissory notes (F6).** `/notes/` covers notes received and
   given. Each step posts to the ledger through the system portfolio cash
   accounts (kind `notes`); a bounce or a return reverses the note's postings.

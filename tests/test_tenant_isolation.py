@@ -1220,6 +1220,9 @@ class TestEveryModelIsScoped:
             "stock.StockLevel",
             "stock.StockMovement",
             "stock.Store",
+            # F7: the log is list-only; both are tested in tests/test_messaging.py.
+            "messaging.MessagingSettings",
+            "messaging.SmsMessage",
             # F6: over HTTP in the sweep above, and in tests/test_notes.py.
             "notes.Note",
             "notes.NoteEvent",
