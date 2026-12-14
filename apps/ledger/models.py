@@ -44,6 +44,8 @@ class MovementSource(models.TextChoices):
     PURCHASE = "purchase", "Purchase"
     #: F6: a cheque or promissory note received, endorsed, collected or paid.
     NOTE = "note", "Cheque or note"
+    #: F11: an instalment of an installation or modernisation project.
+    PROJECT = "project", "Project instalment"
 
 
 class Direction(models.TextChoices):

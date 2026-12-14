@@ -389,6 +389,8 @@ class TestMovementConstraints:
             "purchase",
             # F6: cheques and promissory notes.
             "note",
+            # F11: project instalments.
+            "project",
         }
 
 

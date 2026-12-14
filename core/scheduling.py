@@ -105,6 +105,7 @@ def get_schedules() -> list[DailySchedule]:
     from apps.ledger.tasks import carry_over_invoices
     from apps.maintenance.tasks import maintenance_overdue, plan_maintenance
     from apps.notes.tasks import note_due_notice
+    from apps.projects.tasks import post_project_instalments
     from apps.reports.tasks import monthly_customer_reports
     from core.tasks import prune_task_results, purge_idempotency_keys
 
@@ -134,6 +135,8 @@ def get_schedules() -> list[DailySchedule]:
         DailySchedule("note_due_notice", note_due_notice, time(6, 45)),
         DailySchedule("refresh_e_invoices", refresh_e_invoices, time(7, 30)),
         DailySchedule("forget_check_in_positions", forget_check_in_positions, time(3, 40)),
+        # Before the office opens, so an instalment due today is on the account.
+        DailySchedule("post_project_instalments", post_project_instalments, time(6, 50)),
         # After the night's work, so the month's visits are all recorded, and
         # before the office opens.
         DailySchedule("monthly_customer_reports", monthly_customer_reports, time(8, 0)),
