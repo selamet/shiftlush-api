@@ -5,6 +5,7 @@ docs/superpowers/specs/2026-12-14-f1-field-collection-design.md.
 
 from __future__ import annotations
 
+import importlib
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -20,7 +21,7 @@ from apps.ledger.balances import account_balance, cash_balance
 from apps.ledger.field import build_receipt_html
 from apps.ledger.models import Account, CashAccount, CashAccountRole, Collection
 from apps.maintenance.models import MaintenanceVisit, VisitStatus
-from core.context import company_context
+from core.context import company_context, system_context
 from core.scheduling import local_today
 from tests.test_faults import Shop, api_for
 
@@ -242,3 +243,25 @@ class TestSettings:
         assert response.data == {"closed_through": None, "field_collection_limit": "500.00"}
         response = client.patch(url, {"field_collection_limit": None}, format="json")
         assert response.data["field_collection_limit"] is None
+
+
+class TestExistingFirms:
+    def test_the_migration_grants_f1_to_roles_made_before_it(self, shop):
+        from django.apps import apps as global_apps
+
+        from apps.users.models import RoleGrant
+        from core.permissions import WRITE, may
+
+        migration = importlib.import_module("apps.ledger.migrations.0010_grant_field_collection")
+        RoleGrant.objects.filter(resource__in=migration.GRANTS).delete()
+        shop.tech._perm_cache = None
+        assert not may(shop.tech, "field_collection", WRITE)
+
+        with system_context():  # a migration runs with no firm in context
+            migration.grant(global_apps, None)
+            migration.grant(global_apps, None)  # idempotent
+        for user in (shop.tech, shop.accountant):
+            user._perm_cache = None
+        assert may(shop.tech, "field_collection", WRITE)
+        assert may(shop.accountant, "ledger_handover", WRITE)
+        assert not may(shop.accountant, "field_collection", WRITE)
