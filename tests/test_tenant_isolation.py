@@ -493,6 +493,21 @@ def _build_firm(letter: str, seed: int) -> Firm:
             by=owner,
         )
         usage = stock.use_part(part=part, quantity=Decimal("1"), fault=fault, by=owner)
+        # F9: an e-invoice, as a bare row on the draft.
+        from django.utils import timezone as tz
+
+        from apps.einvoice.models import EInvoice
+
+        einvoice = EInvoice.objects.create(
+            company=company,
+            draft=draft,
+            kind="e_arsiv",
+            status="sent",
+            number=f"EAR{letter}",
+            ettn=f"ettn-{letter}",
+            provider_ref=f"ref-{letter}",
+            sent_at=tz.now(),
+        )
 
     return Firm(
         company=company,
@@ -531,6 +546,7 @@ def _build_firm(letter: str, seed: int) -> Firm:
             "stock-store": store,
             "stock-purchase": purchase,
             "part-usage": usage,
+            "e-invoice": einvoice,
         },
     )
 
@@ -1206,6 +1222,9 @@ class TestEveryModelIsScoped:
             # F7: the log is list-only; both are tested in tests/test_messaging.py.
             "messaging.MessagingSettings",
             "messaging.SmsMessage",
+            # F9: over HTTP in the sweep above, and in tests/test_einvoice.py.
+            "einvoice.EInvoice",
+            "einvoice.EInvoiceSettings",
             # Not routed yet; their tenant boundary is tested in
             # tests/test_checklist_template.py and the endpoints come with it.
             "maintenance.ChecklistPeriod",

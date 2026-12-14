@@ -304,6 +304,18 @@ class ErrorCode(models.TextChoices):
         "SMS_OPT_OUT_MISSING",
         "A commercial SMS needs the firm's opt-out line in its settings",
     )
+    EINVOICE_NOT_SET_UP = (
+        "EINVOICE_NOT_SET_UP",
+        "No e-invoice integrator is connected for this firm",
+    )
+    EINVOICE_REFUSED = (
+        "EINVOICE_REFUSED",
+        "The e-invoice integrator refused the request or could not be reached",
+    )
+    EINVOICE_NOT_CANCELLABLE = (
+        "EINVOICE_NOT_CANCELLABLE",
+        "This e-invoice can no longer be cancelled from here",
+    )
     PART_USE_CLOSED = (
         "PART_USE_CLOSED",
         "Parts can no longer be added to or taken off this job",

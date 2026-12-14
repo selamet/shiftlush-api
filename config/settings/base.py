@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.stock",
     "apps.notifications",
     "apps.messaging",
+    "apps.einvoice",
     "apps.onboarding",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
@@ -368,6 +369,9 @@ FRONTEND_URL = env("FRONTEND_URL", default="http://localhost:5173").rstrip("/")
 # F7: "fake" swaps every firm's SMS provider for an in-memory outbox
 # (apps.messaging.providers.outbox). Never set in production.
 SMS_PROVIDER_OVERRIDE = env("SMS_PROVIDER_OVERRIDE", default="")
+# F9: "fake" swaps every firm's e-invoice integrator for an in-memory one
+# (apps.einvoice.providers.FakeIntegrator). Never set in production.
+EINVOICE_PROVIDER_OVERRIDE = env("EINVOICE_PROVIDER_OVERRIDE", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="ShiftLush <noreply@shiftlush.local>")
 
 # --------------------------------------------------------------------------
@@ -528,6 +532,8 @@ SPECTACULAR_SETTINGS = {
         "NonConformityStatus": "apps.inspections.models.NonConformityStatus.choices",
         "InspectionDueType": "apps.inspections.api.v1.serializers.DueType.choices",
         "PortalAccountStatus": "apps.portal.models.PortalAccountStatus.choices",
+        "EInvoiceKind": "apps.einvoice.models.EInvoiceKind.choices",
+        "EInvoiceStatus": "apps.einvoice.models.EInvoiceStatus.choices",
         "SmsEvent": "apps.messaging.models.SmsEvent.choices",
         "AutomaticSmsEvent": "apps.messaging.api.v1.serializers.AUTOMATIC",
         "InvoiceStatus": "apps.billing.models.InvoiceStatus.choices",

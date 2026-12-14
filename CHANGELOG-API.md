@@ -685,6 +685,14 @@ carried as compatibility shims nobody will ever remove.
 
 ### Added since the first draft
 
+- **e-Fatura and e-Arşiv (F9).** `POST /e-invoices/` sends a draft through the
+  firm's integrator and issues it with the number the integrator returns.
+  Follow it with `refresh`, `cancel` (e-Arşiv, within 7 days) and `pdf`.
+  Settings are under `/e-invoice/settings/`; the customer sees its e-invoices
+  under `/portal/e-invoices/`. No integrator adapter is connected yet:
+  production answers `EINVOICE_NOT_SET_UP`. New error codes:
+  `EINVOICE_NOT_SET_UP`, `EINVOICE_REFUSED` and `EINVOICE_NOT_CANCELLABLE`.
+
 - **SMS (F7).** The firm's own Netgsm account is set up under
   `/messaging/settings/`. Each event (visit done, fault received, assigned and
   resolved) is off until the firm turns it on, and its wording can be changed.

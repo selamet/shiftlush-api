@@ -98,6 +98,7 @@ def get_schedules() -> list[DailySchedule]:
     from apps.attachments.tasks import purge_attachments
     from apps.billing.tasks import draft_invoices
     from apps.contracts.tasks import contract_expiry, contract_renewal_notice
+    from apps.einvoice.tasks import refresh_e_invoices
     from apps.faults.tasks import purge_public_reporter_data
     from apps.inspections.tasks import correction_deadline_notice, inspection_due_notice
     from apps.ledger.tasks import carry_over_invoices
@@ -128,6 +129,7 @@ def get_schedules() -> list[DailySchedule]:
         DailySchedule("inspection_due_notice", inspection_due_notice, time(6, 15)),
         DailySchedule("correction_deadline_notice", correction_deadline_notice, time(6, 30)),
         DailySchedule("maintenance_overdue", maintenance_overdue, time(7, 0)),
+        DailySchedule("refresh_e_invoices", refresh_e_invoices, time(7, 30)),
         # After the night's work, so the month's visits are all recorded, and
         # before the office opens.
         DailySchedule("monthly_customer_reports", monthly_customer_reports, time(8, 0)),
