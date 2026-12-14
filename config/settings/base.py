@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "apps.reports",
     "apps.ledger",
     "apps.sharing",
+    "apps.stock",
     "apps.notifications",
     # The queue for django.tasks: PostgreSQL, not a broker. See TASKS below.
     "django_tasks_db",
@@ -493,6 +494,7 @@ SPECTACULAR_SETTINGS = {
     # does. Naming them here keeps the generated client stable and readable.
     "ENUM_NAME_OVERRIDES": {
         "UserRole": "apps.users.models.Role.choices",
+        "PartUnit": "apps.stock.models.PartUnit.choices",
         "DriveTypeEnum": "apps.elevators.models.DriveType.choices",
         "QuoteStatus": "apps.quotes.models.QuoteStatus.choices",
         "QuoteDecisionChannel": "apps.quotes.models.QuoteDecisionChannel.choices",

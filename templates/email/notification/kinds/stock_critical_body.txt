@@ -1,0 +1,1 @@
+{{ part_code }} · {{ part_name }} kritik seviyeye indi: tüm depolarda {{ quantity }} kaldı (kritik seviye {{ critical_level }}). Alış yapmak için stok ekranını açabilirsiniz.
