@@ -206,3 +206,11 @@ def test_the_customer_sees_its_own_e_invoices_in_the_portal(world):  # noqa: F81
     rows = client.get(reverse("portal-e-invoice-list")).data["results"]
     assert [row["number"] for row in rows] == [mine["number"]]
     assert client.get(reverse("portal-e-invoice-pdf", args=[mine["id"]])).status_code == 200
+
+
+def test_the_list_filters_by_draft(shop):
+    first, second = make_draft(shop), make_draft(shop, back=60)
+    send(shop, first)
+    sent = send(shop, second).data
+    rows = api_for(shop.owner).get(reverse("e-invoice-list"), {"draft": str(second.pk)}).data
+    assert [row["id"] for row in rows["results"]] == [sent["id"]]
